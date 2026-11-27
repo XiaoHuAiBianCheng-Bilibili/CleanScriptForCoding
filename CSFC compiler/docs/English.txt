@@ -1,0 +1,3442 @@
+0. Table of Contents
+1. On lexical conventions (line 32)
+2. On variables (line 261)
+3. On functions (line 389)
+4. On comments (line 595)
+5. On types (line 690)
+6. On constants (line 825)
+7. On operations (line 940)
+8. On file operations (line 1165)
+9. On other standard library functions (line 1310)
+10. On conditional statements (line 1505)
+11. On loops (line 1680)
+12. On compilation (line 1895)
+13. On module imports (line 2026)
+14. On exceptions (line 2146)
+15. On prohibitions for user code (line 2281)
+16. On structs (line 2570)
+17. On pointers (line 2570)
+18. On memory allocation (line 2705)
+19. On other matters (line 2840)
+20. On the author (line 2955)
+21. Appendix (line 2980)
+	A. Master list of constants
+	B. Master list of type member functions
+	C. Master list of standard library functions
+	D. Master list of keywords
+	E. Quick syntax reference
+	F. Error codes and diagnostic messages
+	G. Glossary
+	H. Collection of example programs
+	I. Comparison with other languages
+1. On Lexical Conventions
+
+This section defines the lexical-level rules for CSFC (CleanScriptForCoding) source files: character set, whitespace, statement terminators, comments, identifiers, keywords, and literals. The syntax in subsequent sections is built on this section.
+
+1.1 Source Files and Character Set
+  CSFC source files are Unicode text.
+  By default, they are read as UTF-8.
+  Line breaks in source files may be LF (\n), CRLF (\r\n), or CR (\r), and are all treated as a single line break.
+
+1.2 Statement Terminator '@'
+  '@' is the CSFC statement terminator.
+
+  Rules:
+    1. Except for block-structure keywords, every ordinary statement must end with '@'.
+    2. Block-structure keywords themselves are not followed by '@', including:
+       FUNCTION headers, BEGIN_FUNCTION, END_FUNCTION,
+       BEGIN_IF, END_IF, BEGIN_WHILE, END_WHILE,
+       BEGIN_FOR, END_FOR, BEGIN_STRUCT, END_STRUCT, etc.
+    3. A standalone '@' represents an empty statement and performs no operation.
+    4. '@' cannot appear inside identifiers, keywords, or literals.
+
+  Examples:
+    VAL x Integer = 0 @
+    x = 1 @
+    CALL PRINT("hello") @
+
+1.3 Whitespace and Indentation
+  Whitespace characters include: spaces, tabs, and line breaks.
+  Whitespace is used to separate tokens and does not itself produce tokens.
+
+  A line break is merely whitespace and does not end a statement; statements are ended only by '@'.
+
+  Indentation affects syntax:
+    1. Indentation is used to represent levels within block structures.
+    2. Statements within the same block must use a consistent indentation unit.
+    3. The indentation unit must be uniform within a source file: either all spaces or all tabs.
+    4. Inconsistent indentation is treated as a lexical/syntax error.
+    5. Block-structure keywords (BEGIN_IF / END_IF, etc.) also participate in indentation levels.
+
+  Notes:
+    CSFC uses both BEGIN_* / END_* block markers and indentation levels.
+    Block markers determine the extent of a block, while indentation is used for readability and consistency checking;
+    an error is reported when the two are inconsistent.
+
+1.4 Comments '$...$'
+  A comment begins with '$' and ends with '$'.
+
+  Rules:
+    1. Comments may appear before a statement, after a statement, or on a line by themselves.
+    2. A comment may interrupt a statement in the middle.
+    3. Comments may span multiple lines.
+    4. At the lexical analysis stage, a comment is equivalent to a single space and produces no token.
+    5. A '$' inside a double-quoted string does not start a comment.
+    6. Comments do not affect the syntactic structure; the token sequence seen by the parser is the same as after removing comments,
+       but at least one whitespace boundary is preserved between tokens.
+    7. Nested comments are not supported: a comment ends at the first closing '$'.
+    8. An unclosed '$' is treated as a lexical error.
+
+  Examples:
+    VAL x $ this is a comment $ Integer = 0 @
+    CALL PRINT($ output content $ "hello") @
+    $ a comment on its own line $
+
+  Invalid examples:
+    $ unclosed comment
+    VAL xy$comment$z Integer = 0 @   $ invalid: the comment splits the identifier and cannot be concatenated into xyz $
+
+1.5 Identifiers
+  Identifiers are used for variable names, function names, struct names, etc.
+
+  Basic rules:
+    1. Identifiers are case-sensitive.
+    2. Identifiers cannot begin with a digit.
+    3. Identifiers may consist only of digits, letters, and underscores.
+    4. Identifiers may begin with an underscore '_'.
+    5. By default, only ASCII letters are allowed; whether Unicode letters are allowed is determined by the compiler option --unicode.
+    6. When --unicode is enabled, Unicode letters may be used in identifiers such as function names, variable names, and struct names.
+    7. Keywords cannot be used as identifiers.
+
+  Examples:
+    Valid: x, _tmp, count2, myVar, MAX_SIZE
+    Invalid: 2x, my-var, if (keyword)
+
+1.6 Keywords
+  Keywords are all uppercase.
+  Type names begin with an uppercase letter and are not all-uppercase keywords.
+  Keywords are case-sensitive.
+  Keywords cannot be used as identifiers.
+
+  Keywords established in Section 1:
+    VAL
+    FUNCTION
+    BEGIN_FUNCTION
+    END_FUNCTION
+    RETURN
+    CALL
+    ARG
+    NO_ARGS
+    NO_RETURN_TYPE
+    Auto
+    MAIN
+    ARRAY
+    TRUE
+    FALSE
+    NULL
+    BEGIN_IF
+    END_IF
+    BEGIN_WHILE
+    END_WHILE
+    BEGIN_FOR
+    END_FOR
+    BEGIN_STRUCT
+    END_STRUCT
+    OPERATOR
+
+  Notes:
+    Auto is the return-type inference keyword and retains its initial-uppercase spelling.
+    MAIN is the main function name keyword.
+    OPERATOR is used for user-defined operator suffixes. Definition: OPERATOR suffix ARG(parameter list) = function name @
+    The remaining control-flow, module, and memory-related keywords are supplemented in Sections 10, 11, 13, 16, 17, and 18, and summarized in Appendix D.
+
+1.7 String Literals
+  Strings use double quotes "".
+  Characters also use double quotes "" and do not use single quotes.
+
+  Escape rules are the same as C++, but escapes retained for compatibility with old-style keyboards are removed.
+
+  Supported escapes:
+    \"    double quote
+    \\    backslash
+    \n    newline
+    \t    tab
+    \r    carriage return
+    \0    null character
+    \a    bell
+    \b    backspace
+    \f    form feed
+    \v    vertical tab
+    \xHH  hexadecimal byte
+    \ooo  octal byte
+
+  Not supported:
+    \?, \', \e, and other escapes retained for compatibility with old-style keyboards.
+    Triple-quoted multiline strings.
+    Single-quoted strings.
+
+  A '$' inside a string does not start a comment.
+  An unclosed double quote is treated as a lexical error.
+
+  Examples:
+    "hello"
+    "line1\nline2"
+    "quote: \""
+    "$ not a comment $"
+
+1.8 Character Literals
+  Characters also use double quotes "", sharing the same set of quotes as strings.
+
+  Literal syntax for the Character / Char type:
+    "a"
+    "\n"
+    "\\"
+
+  Rules:
+    1. A character literal is essentially a string of length 1, and whether it is treated as a Character is determined by context.
+    2. Escape rules are the same as for strings.
+    3. A '$' inside a character literal does not start a comment.
+
+  Notes:
+    Because double quotes are used throughout, CSFC does not distinguish between "single-quoted characters" and "double-quoted strings";
+    this is determined by the type context.
+
+1.9 Numeric Literals
+  Integers:
+    Decimal: 123, 0, -45 (the minus sign is an operator, not part of the literal)
+    Hexadecimal: 0xFF, 0x1A2B
+    Binary: 0b1010
+    The octal prefix 0o is not supported.
+
+  Decimals:
+    Decimal point supported: 3.14, 0.5
+    Scientific notation supported: 1.2e3, 1.2E3, 1e-5
+    '_' separators are not supported.
+    Type suffixes are not supported; suffixes are determined by operators defined with the OPERATOR keyword. OPERATOR suffix ARG(parameter list) = function name @
+
+  Rules:
+    1. Numeric literals do not include a sign; the sign belongs to a unary operator.
+    2. '_' separators in numbers are not supported.
+    3. Hexadecimal uses the 0x prefix, binary uses the 0b prefix.
+    4. A decimal must contain a decimal point or an exponent part.
+    5. An invalid numeric literal is treated as a lexical error.
+
+  Examples:
+    0
+    123
+    0xFF
+    0b1010
+    3.14
+    1.2e3
+    1e-5
+
+  Invalid examples:
+    1_000      $ '_' separators not supported $
+    0o77       $ octal prefix not supported $
+    .5         $ must have an integer part; write 0.5 $
+    1.         $ must have digits after the decimal point $
+
+1.10 Boolean and Null Literals
+  TRUE   boolean true
+  FALSE  boolean false
+  NULL   null value
+
+  Rules:
+    1. TRUE / FALSE / NULL are all uppercase.
+    2. They are keywords and cannot be used as identifiers.
+    3. NIL is not used as a synonym for null.
+
+1.11 Lexical Errors
+  The following situations are treated as lexical errors:
+    1. An unclosed '$' comment.
+    2. An unclosed double-quoted string.
+    3. An invalid escape sequence.
+    4. An invalid numeric literal.
+    5. An invalid character (a character that does not belong to any token).
+    6. Mixed use of spaces and tabs as indentation units.
+
+
+
+
+2. On Variables
+
+This section defines the declaration, initialization, assignment, scope, and type rules for variables in CSFC. A variable is a named storage unit whose type is determined at declaration time.
+
+2.1 Variable Declaration
+  Use the keyword VAL to declare a variable.
+
+  Syntax:
+    VAL variable_name type @
+    VAL variable_name type = initial_value @
+
+  Notes:
+    1. The first form only declares, without initialization.
+    2. The second form declares and initializes.
+    3. Variable name rules are given in 1.5.
+    4. The type must be a type defined in Section 5, or a user-defined struct type.
+    5. A declaration statement must end with '@'.
+    6. Redeclaring a variable with the same name in the same scope is not allowed.
+    7. An uninitialized variable must be assigned before it is read; if it is read without being assigned, a junk value is obtained.
+       The specific content of the junk value is implementation-defined, and programs should not rely on its value.
+       Reading a junk value is not necessarily a compile error, but it is discouraged behavior.
+
+  Examples:
+    VAL x Integer @
+    VAL y Integer = 0 @
+    VAL name String = "CSFC" @
+    VAL flag Bool = TRUE @
+
+2.2 Variable Initialization
+  Initialization occurs at declaration, using '='.
+
+  Rules:
+    1. The type of the initial value must match the variable type, or be implicitly convertible.
+    2. Whether implicit conversion is allowed is determined by the type rules in Section 5.
+    3. The initialization expression is evaluated once when the variable enters scope.
+    4. Initialization cannot reference a variable that has not yet been declared.
+    5. Only one variable declaration is allowed per line; declaring multiple variables in the same statement is not allowed.
+
+  Examples:
+    VAL a Integer = 1 @
+    VAL b Integer = a + 1 @
+
+2.3 Variable Assignment
+  Use '=' to assign a value to an already declared variable.
+
+  Syntax:
+    variable_name = value @
+
+  Rules:
+    1. A variable must be declared before it is assigned.
+    2. The type of the assigned value must match the variable type, or be implicitly convertible.
+    3. An assignment statement must end with '@'.
+    4. In CSFC, assignment is a statement and does not produce a value.
+    5. Chained assignment a = b = 1 is not allowed.
+    6. Constants, literals, and function names cannot be used as assignment targets.
+
+  Examples:
+    VAL x Integer = 0 @
+    x = 1 @
+    x = x + 1 @
+
+2.4 Variable Scope
+  The scope of a variable is determined by its declaration position.
+
+  Rules:
+    1. A variable takes effect from its declaration point until the end of the block in which it is located.
+    2. A block is delimited by BEGIN_* / END_* or a function body.
+    3. An inner block may declare a variable with the same name as an outer one, and the inner one shadows the outer one.
+    4. After the inner block ends, the outer variable with the same name becomes visible again.
+    5. Function parameters belong to the function body scope.
+    6. Global variables are declared at the top level of a module and have module-wide scope; import rules are given in Section 13.
+       Global variables are allowed.
+       Global variables are initialized when the module is loaded; global variables that are not explicitly initialized may also receive a junk value.
+
+  Examples:
+    VAL x Integer = 1 @
+    BEGIN_IF TRUE
+        VAL x Integer = 2 @   $ inner x shadows outer x $
+        CALL PRINT(x) @        $ outputs 2 $
+    END_IF
+    CALL PRINT(x) @            $ outputs 1 $
+
+2.5 Variables and Types
+  A variable's type is determined at declaration and cannot be changed afterward.
+
+  Rules:
+    1. CSFC is a statically typed language, and variable types are immutable.
+    2. Assigning a String to an Integer variable is not allowed.
+    3. Type conversion must explicitly use conversion functions or conversion syntax; see Sections 5 and 7.
+    4. Variables that are not explicitly initialized are not automatically initialized to a type default value; their value is a junk value.
+
+2.6 Variable Naming
+  Variable naming rules are the same as the identifier rules in 1.5.
+
+  Additional recommendations:
+    1. Variable names are recommended to begin with a lowercase letter or an underscore.
+    2. Constant names are recommended to be all uppercase, but constant definitions are not covered in this section; see Section 6.
+    3. Variable names cannot be the same as keywords.
+    4. Variable names cannot duplicate variables already declared in the same scope.
+
+2.7 Variable Declarations and the Statement Terminator
+  A variable declaration is an ordinary statement and must end with '@'.
+
+  Correct:
+    VAL x Integer = 0 @
+
+  Incorrect:
+    VAL x Integer = 0
+
+2.8 Variable-Related Errors
+  The following situations are treated as variable-related errors:
+    1. Using an undeclared variable.
+    2. Redeclaring a variable with the same name in the same scope.
+    3. Assignment type mismatch where implicit conversion is not allowed.
+    4. Assigning to a constant or literal.
+    5. A variable declaration missing '@'.
+    6. Using VAL in a non-declaration position.
+
+2.9 junk value
+  1. A junk value refers to the value obtained when an uninitialized variable is read.
+  2. The value of a junk value is indeterminate and may be any bit pattern; programs should not rely on it.
+  3. Reading a junk value is not guaranteed to report an error; whether to warn is implementation-defined.
+  4. It is recommended that implementations provide a compile warning indicating that an uninitialized variable is being read.
+
+
+
+
+
+3. On Functions
+
+This section defines the rules for function declaration, parameters, return, invocation, aliases, and the main function in CSFC.
+
+3.1 Function Declaration
+  Use the keyword FUNCTION to declare a function.
+
+  Basic syntax:
+    FUNCTION return_type function_name ARG(parameter_list)
+    BEGIN_FUNCTION
+        function_body
+    END_FUNCTION
+
+  Notes:
+    1. The FUNCTION header is not followed by '@'.
+    2. BEGIN_FUNCTION and END_FUNCTION are not followed by '@'.
+    3. Ordinary statements in the function body must end with '@'.
+    4. Function name rules are given in the identifier rules in 1.5.
+    5. The return type must be a type defined in Section 5, or NO_RETURN_TYPE, or Auto.
+    6. A function declaration must completely include BEGIN_FUNCTION and END_FUNCTION.
+
+3.2 Parameter List
+  The parameter list is written inside ARG(...).
+
+  Syntax:
+    ARG(type parameter_name, type parameter_name, ...)
+
+  No parameters:
+    ARG(NO_ARGS)
+
+  Rules:
+    1. Each parameter consists of "type + parameter name".
+    2. Parameter name rules are the same as variable names; see 1.5.
+    3. Parameters are separated by commas.
+    4. When there are no parameters, ARG(NO_ARGS) must be written; empty parentheses are not allowed.
+    5. Parameters belong to the function body scope; see 2.4.
+    6. Default parameters are supported, with the syntax:
+         type parameter_name = default_value
+       Default parameters must be placed at the end of the parameter list, and the default value must be a compile-time constant.
+    7. Variadic parameters are supported, with the syntax:
+         type parameter_name...
+       A variadic parameter must be the last parameter in the parameter list.
+    8. Inside the function body, a variadic parameter is treated as an array, with type ARRAY.
+    9. Default parameters and variadic parameters cannot appear in the same parameter position.
+
+  Examples:
+    ARG(Integer a, Integer b)
+    ARG(Str name, Integer times = 1)
+    ARG(Integer first, Integer rest...)
+    ARG(NO_ARGS)
+
+3.3 Return Type
+  The return type is written after FUNCTION and before the function name.
+
+  Rules:
+    1. When there is a return value, write the concrete type, such as Integer, Decimal, String.
+    2. When there is no return value, write NO_RETURN_TYPE.
+    3. When inferring the return type, write Auto.
+    4. Auto inference rules are given in 3.6.
+    5. The return type is not followed by '@'.
+
+3.4 Return Statement
+  Use RETURN to return.
+
+  Syntax:
+    RETURN return_value @
+    or
+    RETURN @
+
+  Rules:
+    1. A function with a return value must use RETURN return_value @.
+    2. A NO_RETURN_TYPE function may use RETURN @ to end early, or may omit RETURN.
+    3. RETURN is an ordinary statement and must end with '@'.
+    4. Statements in the same block after RETURN are unreachable; implementations are recommended to issue a warning.
+    5. The return value type must match the function return type, or be implicitly convertible.
+
+  Examples:
+    RETURN a + b @
+    RETURN @
+
+3.5 Function Body
+  The function body is written between BEGIN_FUNCTION and END_FUNCTION.
+
+  Syntax:
+    FUNCTION return_type function_name ARG(parameter_list)
+    BEGIN_FUNCTION
+        function_body_statements
+    END_FUNCTION
+
+  Rules:
+    1. BEGIN_FUNCTION and END_FUNCTION must appear in pairs.
+    2. The function body may declare variables, call functions, and use control flow.
+    3. Statements in the function body are organized by indentation level; indentation rules are given in 1.3.
+    4. The function body may be empty; an empty function body still requires BEGIN_FUNCTION and END_FUNCTION.
+    5. Functions cannot be nested; FUNCTION cannot be written inside a function.
+
+3.6 Auto Return Type Inference
+  When the return type is written as Auto, the compiler infers the return type.
+
+  Rules:
+    1. The return value types of all RETURN statements must be consistent.
+    2. If there are multiple RETURNs, their types must be unifiable into the same type.
+    3. If the function has no RETURN value, Auto is inferred as NO_RETURN_TYPE.
+    4. Recursive functions are not allowed to use Auto, because inference cannot be completed.
+    5. Inference failure is treated as a compile error.
+
+  Example:
+    FUNCTION Auto add ARG(Integer a, Integer b)
+    BEGIN_FUNCTION
+        RETURN a + b @
+    END_FUNCTION
+
+3.7 Function Invocation
+  Use the keyword CALL to invoke a function.
+
+  Syntax:
+    CALL function_name(argument_list) @
+
+  Rules:
+    1. Ordinary function calls must use CALL.
+    2. A call statement must end with '@'.
+    3. The number and types of arguments must match the function declaration; default parameters may be omitted.
+    4. A function with a return value may use the CALL expression within an expression; see 3.8.
+    5. A function with no return value can only be called as a standalone statement.
+
+  Examples:
+    CALL PRINT("hello") @
+    VAL x Integer = CALL add(1, 2) @
+    CALL greet("CSFC") @          $ uses default parameter $
+
+3.8 Function Invocation as an Expression
+  A function call with a return value may be used as part of an expression.
+
+  Syntax:
+    (CALL function_name(argument_list))
+
+  Rules:
+    1. A function call within an expression must be written as (CALL function_name(argument_list)).
+    2. A CALL expression must be enclosed in parentheses before participating in outer operations.
+    3. Only functions whose return type is not NO_RETURN_TYPE can be used as expressions.
+
+  Examples:
+    VAL y Integer = (CALL add(1, 2)) * 2 @
+    CALL PRINT((CALL toStr(123))) @
+    VAL z Integer = (CALL add(1, 2)) + (CALL add(3, 4)) @
+
+3.9 Function Aliases
+  Use FUNCTION_ to define a function alias.
+
+  Syntax:
+    FUNCTION_ alias = original_function_name @
+
+  Rules:
+    1. Alias rules are the same as identifiers; see 1.5.
+    2. The alias has the same signature as the original function.
+    3. An alias is an ordinary declaration statement and must end with '@'.
+    4. An alias cannot have the same name as an existing function or variable.
+
+  Examples:
+    FUNCTION_ print = PRINT @
+    CALL print("hello") @
+
+3.10 Main Function MAIN
+  The program entry point is the MAIN function.
+
+  Standard form:
+    FUNCTION Integer MAIN(NO_ARGS)
+    BEGIN_FUNCTION
+        function_body
+        RETURN 0 @
+    END_FUNCTION
+
+  Form with parameters:
+    FUNCTION Integer MAIN(Str argc(ARRAY), Integer argv)
+    BEGIN_FUNCTION
+        function_body
+        RETURN 0 @
+    END_FUNCTION
+
+  Rules:
+    1. MAIN must return Integer.
+    2. The parameter form of MAIN can only be NO_ARGS or (Str argc(ARRAY), Integer argv).
+    3. MAIN is invoked by the runtime and does not need to be explicitly CALLed by the user.
+    4. A module can have only one MAIN.
+    5. The RETURN value of MAIN serves as the process exit code.
+
+3.11 Function-Related Errors
+  The following situations are treated as function-related errors:
+    1. Missing BEGIN_FUNCTION or END_FUNCTION.
+    2. Malformed parameter list, or mixing NO_ARGS with empty parentheses.
+    3. A default parameter is not at the end of the parameter list, or the default value is not a compile-time constant.
+    4. A variadic parameter is not the last parameter, or conflicts with default parameters.
+    5. The return type does not match the RETURN value type.
+    6. A function has a return type but lacks RETURN.
+    7. Auto inference fails or Auto is used recursively.
+    8. Argument count or types do not match at the call site.
+    9. An ordinary function call lacks CALL.
+    10. A CALL in an expression is not parenthesized.
+    11. Duplicate function names or a name collision with a variable.
+    12. Nested function definitions.
+    13. Invalid MAIN signature or duplicate definition of MAIN.
+
+
+
+
+
+4. On Comments
+
+This section is a supplement to Section 1.4, providing usage, examples, and common errors for comments. The lexical rules for comments are governed by 1.4.
+
+4.1 Purpose of Comments
+  Comments are explanations written for people and tools and do not participate in program execution.
+  At the lexical stage, a comment is replaced by a single whitespace and produces no token.
+  Comments may appear before a statement, after a statement, on a line by themselves, or may interrupt a statement in the middle.
+
+4.2 Single-Line Comments
+  A comment written within one line begins with '$' and ends with '$'.
+
+  Examples:
+    $ this is a single-line comment $
+    VAL x Integer = 0 @ $ end-of-line comment $
+    CALL PRINT("hello") @ $ output a greeting $
+
+4.3 Inline Comments
+  A comment may appear in the middle of a statement, splitting it.
+
+  Examples:
+    VAL x $ the type is Integer $ Integer = 0 @
+    CALL PRINT($ output content $ "hello") @
+
+  Equivalent to:
+    VAL x Integer = 0 @
+    CALL PRINT("hello") @
+
+4.4 Multi-Line Comments
+  Comments may span multiple lines.
+
+  Example:
+    $ this is a
+      multi-line comment
+      still belonging to the same comment $
+    VAL x Integer = 0 @
+
+  Rules:
+    1. A multi-line comment is lexically equivalent to a single space.
+    2. A multi-line comment does not preserve line-break information; line numbers still advance according to actual physical lines.
+    3. A multi-line comment must be closed at some '$'.
+
+4.5 Comments and Strings
+  A '$' inside a double-quoted string does not start a comment.
+
+  Examples:
+    CALL PRINT("$ this is not a comment $") @
+    CALL PRINT("price: $5$") @
+
+  In the above examples, the string contents are preserved as-is and are not treated as comments.
+
+4.6 Comments and the Statement Terminator
+  Comments do not affect the role of '@'.
+  '@' still ends statements; comments are merely replaced by whitespace.
+
+  Examples:
+    VAL x Integer = 0 @ $ comment after the statement $
+    $ comment before the statement $ VAL y Integer = 1 @
+
+  Incorrect example:
+    VAL x Integer = 0 $ comment $   $ error: missing '@' $
+
+4.7 Comments Cannot Join Tokens
+  A comment is equivalent to a single space and cannot join two tokens into one.
+
+  Incorrect example:
+    VAL xy $comment$ z Integer = 0 @
+
+  Here xy and z are two identifiers, and the comment cannot join them into xyz.
+
+4.8 Nested Comments Are Not Supported
+  A comment ends at the first closing '$' and does not nest.
+
+  Example:
+    $ outer $ inner $   $ the first '$' already closes it; the following content is not a comment $
+
+  In the above example, the first comment is "outer"; the "inner" after it is not comment content.
+
+4.9 Common Comment Errors
+  The following situations are treated as comment-related errors:
+    1. An unclosed '$'.
+    2. Misusing '$' outside a string, causing an unintended comment.
+    3. Attempting to use a comment to join identifiers or keywords.
+    4. Attempting to nest comments.
+    5. Using a comment in place of '@' to end a statement.
+
+4.10 Comment Style Recommendations
+  1. Comments should explain "why," not restate "what was done."
+  2. Function headers are recommended to use comments to describe parameters, return values, and side effects.
+  3. Before complex expressions, comments are recommended to explain intent.
+  4. Do not keep commented-out old code long-term; use version control when needed.
+
+
+
+
+5. On Types
+
+This section defines the CSFC type system. CSFC is a statically typed language; variables, parameters, return values, and struct fields all have definite types. Type names begin with an uppercase letter.
+
+5.1 Type Categories
+  CSFC types are divided into:
+    1. Basic types: Bool, Integer, Decimal, Character
+    2. Text types: String, Str, Text
+    3. Encoded text types: UTF8, UTF16, UTF32, ASCII_Str
+    4. Special text types: Regex, FormatString
+    5. Composite types: ARRAY, structs (Section 16), pointers (Section 17)
+    6. Special types: NO_RETURN_TYPE, Auto (only for function return types)
+
+5.2 Basic Types
+  Bool
+    Boolean value, taking TRUE / FALSE.
+    Literals are given in 1.10.
+
+  Integer
+    Integer type.
+    The specific width is implementation-defined; USERCODE uses Integer as the external interface.
+    Integer constants are given in Section 6.
+
+  Decimal
+    Decimal type.
+    The specific precision is implementation-defined; USERCODE uses Decimal as the external interface.
+    Floating-point constants are given in Section 6.
+
+  Character
+    A single character.
+    Literals use double quotes; see 1.8.
+    Member functions are given in Appendix B.
+
+5.3 Text Types
+  String
+    String, a sequence of characters.
+    The default encoding is UTF8.
+    Member functions are given in Appendix B.
+
+  Str<Max = STR_MAX, Min = 0>
+    A string with an upper length limit.
+    Max is the maximum length, Min is the minimum length, defaulting to 0.
+    Inherits String's member functions, plus length-related member functions; see Appendix B.
+
+  Text<Max = TEXT_MAX, Min = 0>
+    Text with an upper length limit.
+    Difference from Str: Text represents "text" semantics, while Str represents "string" semantics.
+    Member functions are given in Appendix B.
+
+  Text<Encoding = UTF8, Max = TEXT_MAX>
+    Text with a specified encoding and maximum length.
+    Member functions are given in Appendix B.
+
+5.4 Encoded Text Types
+  UTF8
+    UTF-8 encoded text.
+    Member functions are given in Appendix B.
+
+  UTF16
+    UTF-16 encoded text.
+    Member functions are given in Appendix B.
+
+  UTF32
+    UTF-32 encoded text.
+    Member functions are given in Appendix B.
+
+  ASCII_Str
+    ASCII text.
+    Member functions are given in Appendix B.
+
+  Notes:
+    Encoded text types are used when the encoding must be explicitly specified.
+    String defaults to UTF8, equivalent to String<Encoding = UTF8>.
+    Encoding conversion uses the member functions toUTF8 / toUTF16 / toUTF32 / toASCII or toEncoding.
+
+5.5 Special Text Types
+  Regex
+    Regular expression text.
+    Member functions are given in Appendix B.
+
+  FormatString
+    Formatted string.
+    Member functions are given in Appendix B.
+
+5.6 Composite Types
+  ARRAY
+    Array type, written as type_name(ARRAY).
+    Examples: Integer(ARRAY), Str(ARRAY).
+    Array element types must be consistent.
+    ARRAY uses 1-based indexing: the first element's index is 1, and the last element's index is length.
+    Array length and access rules are given in Section 19.
+
+  Structs
+    Defined using BEGIN_STRUCT / END_STRUCT; see Section 16.
+    Struct names begin with an uppercase letter.
+
+  Pointers
+    Pointer types are given in Section 17.
+
+5.7 Special Types
+  NO_RETURN_TYPE
+    Indicates that a function has no return value; can only be used as a function return type.
+
+  Auto
+    Indicates that the return type is inferred by the compiler; can only be used as a function return type.
+    Inference rules are given in 3.6.
+
+5.8 Type Relationships
+  1. String's default encoding is UTF8.
+  2. String<Encoding = UTF8> is equivalent to String.
+  3. Str<Max, Min> is a String with an upper length limit.
+  4. Text<Max, Min> is a text type with an upper length limit.
+  5. Text<Encoding, Max> specifies both encoding and an upper length limit.
+  6. UTF8 / UTF16 / UTF32 / ASCII_Str are text types with explicit encodings.
+  7. Regex and FormatString are special text types and do not inherit from String.
+  8. Character is a single-character type and is not a subtype of String.
+  9. Integer and Decimal are different basic types and do not automatically convert to each other.
+
+5.9 Type Conversion
+  1. Implicit conversion is allowed only for lossless and safe conversions; the specific rules are implementation-defined and declared in the documentation.
+  2. Explicit conversion uses conversion functions or conversion syntax; see Section 7.
+  3. Conversion between integers and decimals must be explicit.
+  4. Conversion between strings and encoded text uses member functions.
+  5. Implicit conversion of String to Integer or Decimal is not allowed.
+
+5.10 Type-Related Errors
+  The following situations are treated as type-related errors:
+    1. A variable declaration uses an undefined type.
+    2. Assignment type mismatch where implicit conversion is not allowed.
+    3. Function argument type mismatch.
+    4. Return value type does not match the function return type.
+    5. Declaring a variable with NO_RETURN_TYPE or Auto.
+    6. Using Auto in a non-function-return position.
+    7. Inconsistent array element types.
+    8. Implicit conversion between incompatible types such as String and Integer.
+
+6. On Constants
+
+This section defines the predefined constants of CSFC. Constants cannot be modified during program execution; constant names are all uppercase, with words separated by underscores.
+
+6.1 Rules for Using Constants
+  1. Constant names are all uppercase, with words separated by underscores.
+  2. Constants cannot be assigned to and cannot be used as assignment targets.
+  3. Constants can be used directly in expressions.
+  4. A constant's type is determined by its definition.
+  5. Users cannot redefine predefined constants.
+  6. User-defined constants are described in 6.8.
+
+6.2 Integer Maximum Constants
+  INT8_MAX    127
+  INT16_MAX   32767
+  INT32_MAX   2147483647
+  INT64_MAX   9223372036854775807
+  INT128_MAX  2^127 - 1
+  INT256_MAX  2^255 - 1
+  INT512_MAX  2^511 - 1
+
+6.3 Integer Minimum Constants
+  INT8_MIN    -128
+  INT16_MIN   -32768
+  INT32_MIN   -2147483648
+  INT64_MIN   -9223372036854775808
+  INT128_MIN  -2^127
+  INT256_MIN  -2^255
+  INT512_MIN  -2^511
+
+6.4 Unsigned Integer Maximum Constants
+  UINT8_MAX    255
+  UINT16_MAX   65535
+  UINT32_MAX   4294967295
+  UINT64_MAX   18446744073709551615
+  UINT128_MAX  2^128 - 1
+  UINT256_MAX  2^256 - 1
+  UINT512_MAX  2^512 - 1
+
+6.5 Text and Size Constants
+  TEXT_MAX     maximum text length
+  STR_MAX      maximum string length
+  SIZE_MAX     maximum value of the unsigned size type
+  SSIZE_MAX    maximum value of the signed size type
+  PTRDIFF_MAX  maximum pointer difference
+  PTRDIFF_MIN  minimum pointer difference
+
+  Notes:
+    The default values of TEXT_MAX and STR_MAX are implementation-defined; 2^31 - 1 is recommended.
+    The value of SIZE_MAX is consistent with the definition of the Size_t type; see Section 5.
+
+6.6 Floating-Point Constants
+  FLT_MAX       maximum single-precision floating-point number
+  FLT_MIN       smallest positive normalized single-precision floating-point number
+  DBL_MAX       maximum double-precision floating-point number
+  DBL_MIN       smallest positive normalized double-precision floating-point number
+  LDBL_MAX      maximum long double-precision floating-point number
+  LDBL_MIN      smallest positive normalized long double-precision floating-point number
+  FLT_EPSILON   single-precision machine epsilon
+  DBL_EPSILON   double-precision machine epsilon
+  INFINITY      infinity
+  NAN           not a number
+
+6.7 Mathematical Constants
+  PI       pi π ≈ 3.141592653589793
+  E        Euler's number e ≈ 2.718281828459045
+  TAU      2π ≈ 6.283185307179586
+  PHI      golden ratio φ ≈ 1.618033988749895
+  SQRT2    √2 ≈ 1.4142135623730951
+  SQRT3    √3 ≈ 1.7320508075688772
+  LN2      ln 2 ≈ 0.6931471805599453
+  LN10     ln 10 ≈ 2.302585092994046
+  LOG2E    log2 e ≈ 1.4426950408889634
+  LOG10E   log10 e ≈ 0.4342944819032518
+
+6.8 Character and Encoding Constants
+  CHAR_MAX              maximum value of the character type
+  CHAR_MIN              minimum value of the character type
+  UCHAR_MAX             maximum value of the unsigned character type
+  ASCII_MAX             127
+  ASCII_MIN             0
+  UTF8_MAX_BYTES        maximum number of bytes for a single UTF-8 character, usually 4
+  UTF16_MAX_CODE_UNITS  maximum number of code units for a single UTF-16 character, usually 2
+  UNICODE_MAX           maximum Unicode code point, 0x10FFFF
+
+6.9 User-Defined Constants
+  Users can define constants using CONST.
+
+  Syntax:
+    CONST constant_name type = value @
+
+  Rules:
+    1. Constant names are all uppercase; rules are the same as 1.5.
+    2. The value must be a compile-time constant expression.
+    3. A constant definition is an ordinary statement and must end with '@'.
+    4. Constants cannot be reassigned.
+    5. Constant scope rules are the same as variables; see 2.4.
+
+  Examples:
+    CONST MAX_COUNT Integer = 100 @
+    CONST GREETING String = "hello" @
+
+6.10 Constant-Related Errors
+  The following situations are treated as constant-related errors:
+    1. Assigning to a predefined constant.
+    2. Redefining a predefined constant.
+    3. A user constant name does not follow the naming rules.
+    4. A user constant value is not a compile-time constant expression.
+    5. A constant definition is missing '@'.
+    6. A constant name collides with a variable or function in the same scope.
+
+
+
+
+
+7. On Operations
+
+This section defines the operators and operation rules of CSFC. Operators are divided into logical, arithmetic, comparison, bitwise, and text and formatting operations. Every expression ultimately produces a value of a definite type.
+
+7.1 Operation Categories
+  CSFC operations are divided into:
+    1. Logical operations
+    2. Arithmetic operations
+    3. Comparison operations
+    4. Bitwise operations
+    5. Text operations
+    6. Type conversion operations
+    7. Special operations (factorial, permutations, combinations, etc.)
+
+7.2 Logical Operations
+  '!'   NOT operation, applies to Bool
+  '&&'  AND operation, applies to Bool
+  '||'  OR operation, applies to Bool
+
+  Rules:
+    1. The operands of logical operations must be Bool.
+    2. '&&' and '||' support short-circuit evaluation.
+    3. When the left side of '&&' is FALSE, the right side is not evaluated.
+    4. When the left side of '||' is TRUE, the right side is not evaluated.
+    5. '!' has higher precedence than '&&' and '||'.
+    6. The result of a logical operation is Bool.
+
+  Examples:
+    TRUE && FALSE     $ FALSE $
+    TRUE || FALSE     $ TRUE $
+    !TRUE             $ FALSE $
+    FALSE && (CALL sideEffect())   $ the right side is not executed $
+
+7.3 Arithmetic Operations
+  '+'   addition
+  '-'   subtraction
+  '*'   multiplication
+  '/'   division
+  '%'   mod operation for Integer
+  '^'   exponentiation
+  DMOD(Decimal, Decimal)  mod operation for Decimal
+  FACTORIAL(Decimal)       factorial operation
+
+  Rules:
+    1. '+', '-', '*', '/' can be used with Integer and Decimal.
+    2. When '/' applies to Integer, it is integer division, and the result is truncated toward zero.
+    3. '%' applies only to Integer.
+    4. '^' represents exponentiation only and does not represent XOR.
+    5. DMOD applies only to Decimal.
+    6. The argument of FACTORIAL must be a non-negative integer or a Decimal with an integer value; otherwise an error is reported.
+    7. A divisor of 0 is treated as a runtime error.
+    8. Integer overflow behavior is implementation-defined; implementations are recommended to provide an overflow checking option.
+
+  Rules for modulo with negative numbers:
+    1. The sign of the result of Integer '%' is the same as that of the dividend.
+       Example: -7 % 3 = -1, 7 % -3 = 1.
+    2. The sign of the result of DMOD is the same as that of the dividend.
+       Example: DMOD(-7.5, 3) = -1.5.
+
+  Examples:
+    1 + 2             $ 3 $
+    7 / 2             $ 3, integer division truncated toward zero $
+    7 % 3             $ 1 $
+    -7 % 3            $ -1 $
+    2 ^ 10            $ 1024 $
+    DMOD(7.5, 2.0)    $ 1.5 $
+    FACTORIAL(5)      $ 120 $
+
+7.4 Comparison Operations
+  '<'   less than
+  '<='  less than or equal to
+  '>'   greater than
+  '>='  greater than or equal to
+  '=='  equal to
+  '!='  not equal to
+
+  Rules:
+    1. The result of a comparison operation is Bool.
+    2. Numeric types can be compared: Integer with Integer, Decimal with Decimal.
+    3. When Integer and Decimal are compared, Integer is implicitly promoted to Decimal.
+    4. Text types can be compared, using lexicographic order.
+    5. Bool values can be compared for TRUE / FALSE.
+    6. Different types cannot be compared directly with '==' or '!=' unless an explicit conversion exists.
+    7. '==' and '!=' have lower precedence than magnitude comparisons.
+
+  Examples:
+    1 < 2             $ TRUE $
+    1.5 >= 1          $ TRUE $
+    "abc" < "abd"     $ TRUE $
+    TRUE == FALSE     $ FALSE $
+
+7.5 Bitwise Operations
+  '&'    bitwise AND
+  '|'    bitwise OR
+  '~'    bitwise NOT
+  '<<'   left shift
+  '>>'   right shift
+  '>>>'  unsigned right shift
+  XOR(Integer, Integer)  bitwise XOR
+
+  Rules:
+    1. Bitwise operations apply only to Integer.
+    2. Bitwise XOR must use the XOR(a, b) function and must not use '^'.
+    3. '^' represents exponentiation only; see 7.3.
+    4. The shift count must be a non-negative integer.
+    5. The behavior of shifting beyond the bit width is implementation-defined.
+    6. The result of a bitwise operation is Integer.
+
+  Examples:
+    0b1010 & 0b1100        $ 0b1000 $
+    0b1010 | 0b1100        $ 0b1110 $
+    XOR(0b1010, 0b1100)    $ 0b0110 $
+    ~0                     $ bitwise NOT $
+    1 << 3                 $ 8 $
+    8 >> 2                 $ 2 $
+
+7.6 Text Operations
+  CONCAT(String, String)   string concatenation
+  LENGTH(String)           string length
+  SUBSTR(String, start, len)  substring extraction
+  INDEXOF(String, sub)     substring search
+  REPLACE(String, old, new)   replacement
+  SPLIT(String, sep)       splitting
+  TRIM(String)             trim leading and trailing whitespace
+  UPPER(String)            convert to uppercase
+  LOWER(String)            convert to lowercase
+  MATCH(Regex, String)     regular expression match
+  FORMAT(FormatString, args)  formatting
+
+  Rules:
+    1. Text operations do not modify the original string; they return a new string.
+    2. The parameter types of text operations must match.
+    3. CONCAT is equivalent to the String.concat member function.
+    4. MATCH returns Bool or a match result; see Section 9 (standard library) for details.
+    5. The placeholder rules for FORMAT are given in Section 9.
+
+  Examples:
+    CONCAT("hello", " world")     $ "hello world" $
+    LENGTH("CSFC")                $ 4 $
+    SUBSTR("hello", 1, 3)         $ "ell" $
+    UPPER("abc")                  $ "ABC" $
+
+7.7 Type Conversion Operations
+  CAST(type, value)       explicit type conversion
+  TO_INTEGER(value)      convert to Integer
+  TO_DECIMAL(value)      convert to Decimal
+  TO_STRING(value)       convert to String
+  TO_BOOL(value)         convert to Bool
+
+  Rules:
+    1. Explicit conversion uses CAST or the TO_* functions.
+    2. Conversion failure is treated as a runtime error or returns NULL, as defined by the implementation.
+    3. When converting a string to a numeric value, an invalid format is treated as a conversion failure.
+    4. Numeric-to-string conversion uses the default format; use FORMAT when formatting is needed.
+
+  Examples:
+    CAST(Integer, "123")      $ 123 $
+    TO_STRING(123)            $ "123" $
+    TO_DECIMAL(1)             $ 1.0 $
+
+7.8 Special Operations
+  ABS(x)                  absolute value
+  SQRT(Decimal)           square root
+  ROUND(Decimal, n)       round to n decimal places
+  FLOOR(Decimal)          round down
+  CEIL(Decimal)           round up
+  GCD(Integer, Integer)   greatest common divisor
+  LCM(Integer, Integer)   least common multiple
+  PERM(Integer, Integer)  number of permutations
+  COMB(Integer, Integer)  number of combinations
+
+  Rules:
+    1. ABS applies to Integer or Decimal.
+    2. The argument of SQRT must be non-negative.
+    3. The n in ROUND must be a non-negative integer.
+    4. The arguments of GCD / LCM must be non-negative integers.
+    5. PERM(n, k) / COMB(n, k) require n >= k >= 0.
+    6. Out-of-range arguments are treated as runtime errors.
+
+  Examples:
+    ABS(-3)             $ 3 $
+    SQRT(9.0)           $ 3.0 $
+    ROUND(3.14159, 2)   $ 3.14 $
+    FLOOR(3.9)          $ 3 $
+    CEIL(3.1)           $ 4 $
+    GCD(12, 18)         $ 6 $
+    LCM(4, 6)           $ 12 $
+    PERM(5, 2)          $ 20 $
+    COMB(5, 2)          $ 10 $
+
+7.9 Operator Precedence
+  From highest to lowest:
+    1. '!', '~', unary '+', unary '-'
+    2. '^'
+    3. '*', '/', '%'
+    4. '+', '-'
+    5. '<<', '>>', '>>>'
+    6. '<', '<=', '>', '>='
+    7. '==', '!='
+    8. '&'
+    9. '|'
+    10. '&&'
+    11. '||'
+
+  Notes:
+    XOR(a, b) is a function call and participates in operations according to function call rules; it is not listed separately in the operator precedence table.
+    Higher precedence is evaluated first; operators of the same precedence associate left to right unless otherwise specified.
+    Parentheses are recommended to make complex expressions explicit.
+
+7.10 Operation-Related Errors
+  The following situations are treated as operation-related errors:
+    1. A logical operation operand is not Bool.
+    2. A divisor is 0.
+    3. Using DMOD with Integer, or using '%' with Decimal.
+    4. A factorial argument is negative or non-integer.
+    5. A bitwise operation operand is not Integer.
+    6. Using '^' to represent bitwise XOR; bitwise XOR must use XOR(a, b).
+    7. A shift count is negative.
+    8. Different types are compared directly without explicit conversion.
+    9. Type conversion fails.
+    10. A special operation argument is out of range.
+
+
+
+
+8. On File Operations
+
+This section defines CSFC file operations. File operations are centered on the FILE object and are invoked using FILE.xxx() method calls. All file operation statements must end with '@'.
+
+8.1 FILE Object
+  FILE is the file handle type.
+  File methods are invoked in the form FILE.xxx().
+  A FILE object is created by FILE.open() and closed by FILE.close().
+  FILE objects that are not closed are automatically closed by the runtime when the program ends.
+
+8.2 Opening a File
+  FILE.open(path, mode) -> FILE
+  path: file path, String
+  mode: open mode, String or enum
+
+  Common modes:
+    "r"   read-only
+    "w"   write-only, truncate or create
+    "a"   append
+    "r+"  read-write
+    "w+"  read-write, truncate or create
+    "a+"  read-write, append
+
+  Rules:
+    1. Open failure returns NULL or throws a runtime error, as defined by the implementation.
+    2. The same FILE object cannot be opened repeatedly.
+    3. Path rules are determined by the platform.
+
+  Example:
+    VAL f FILE = CALL FILE.open("data.txt", "r") @
+    BEGIN_IF f == NULL
+        CALL PRINT("open failed") @
+        RETURN 1 @
+    END_IF
+
+8.3 Closing a File
+  FILE.close() -> NO_RETURN_TYPE
+
+  Rules:
+    1. After closing, the FILE object can no longer be used for reading or writing.
+    2. Closing repeatedly is treated as an error.
+    3. Close failure returns an error or throws an exception, as defined by the implementation.
+
+  Example:
+    CALL f.close() @
+
+8.4 Reading
+  FILE.read(n) -> String
+    Reads at most n characters and returns the content read.
+  FILE.readAll() -> String
+    Reads all remaining content.
+  FILE.readLine() -> String
+    Reads one line, excluding the line break.
+  FILE.readByte() -> Integer
+    Reads one byte and returns 0~255; returns -1 at EOF.
+  FILE.eof() -> Bool
+    Whether the end of the file has been reached.
+
+  Rules:
+    1. Read operations do not modify any state other than the file position.
+    2. Read failure returns NULL or throws an error, as defined by the implementation.
+    3. Reading after EOF returns an empty string or -1.
+
+  Examples:
+    VAL line String = CALL f.readLine() @
+    VAL all String = CALL f.readAll() @
+    VAL b Integer = CALL f.readByte() @
+
+8.5 Writing
+  FILE.write(data) -> Integer
+    Writes a string or byte sequence and returns the number of bytes written.
+  FILE.writeLine(data) -> Integer
+    Writes one line and appends a line break.
+  FILE.flush() -> NO_RETURN_TYPE
+    Flushes the buffer.
+
+  Rules:
+    1. Before writing, the file must be opened in a writable mode.
+    2. Write failure returns an error code or throws an exception, as defined by the implementation.
+    3. flush ensures that buffered content is written to the underlying storage.
+
+  Examples:
+    CALL f.write("hello") @
+    CALL f.writeLine("world") @
+    CALL f.flush() @
+
+8.6 Positioning
+  FILE.seek(offset, origin) -> NO_RETURN_TYPE
+    origin: 0 beginning of file, 1 current position, 2 end of file.
+  FILE.tell() -> Integer
+    Returns the current file position.
+  FILE.size() -> Integer
+    Returns the file size.
+
+  Examples:
+    CALL f.seek(0, 0) @
+    VAL pos Integer = CALL f.tell() @
+    VAL sz Integer = CALL f.size() @
+
+8.7 File Attributes and Operations
+  FILE.exists(path) -> Bool
+  FILE.remove(path) -> Bool
+  FILE.rename(oldPath, newPath) -> Bool
+  FILE.copy(srcPath, dstPath) -> Bool
+  FILE.isFile(path) -> Bool
+  FILE.isDir(path) -> Bool
+
+  Rules:
+    1. These are static methods, invoked through FILE.xxx(), and do not require a FILE object.
+    2. Operation failure returns FALSE or throws an error, as defined by the implementation.
+
+  Examples:
+    BEGIN_IF CALL FILE.exists("data.txt")
+        CALL PRINT("exists") @
+    END_IF
+    CALL FILE.remove("old.txt") @
+
+8.8 Error Handling
+  File operation errors include:
+    1. Open failure.
+    2. Read/write failure.
+    3. Positioning out of bounds.
+    4. Operating on a closed file.
+    5. Insufficient permissions.
+    6. Path does not exist.
+
+  Implementations are recommended to provide:
+    FILE.error() -> String
+    FILE.errno() -> Integer
+
+  Example:
+    BEGIN_IF f == NULL
+        CALL PRINT(CALL FILE.error()) @
+    END_IF
+
+8.9 File Operation-Related Errors
+  The following situations are treated as file operation-related errors:
+    1. Using an unopened or closed FILE object.
+    2. Writing in read-only mode, or reading in write-only mode.
+    3. A positioning offset is negative or out of bounds.
+    4. Closing the same FILE object repeatedly.
+    5. The path is empty or invalid.
+    6. A file operation statement is missing '@'.
+
+
+9. On Other Standard Library Functions
+
+This section defines the commonly used functions in the CSFC standard library other than file operations. All standard library functions are provided either as all-uppercase function names or as type member functions.
+
+9.1 Input and Output
+  INPUT(Str PROMPT = "") -> String
+    Reads one line from standard input and returns a string.
+    PROMPT is the prompt text and defaults to empty.
+    Returns NULL on read failure.
+
+  PRINT(Str STR, Str END = "\n", Str BEGIN = "", Integer STEP = 1) -> NO_RETURN_TYPE
+    Outputs content.
+    STR: output content
+    END: ending, defaults to a newline
+    BEGIN: beginning, defaults to nothing
+    STEP: step, defaults to 1, with a value range of [0, STR.size()]
+
+  PRINTLN(Str STR) -> NO_RETURN_TYPE
+    Outputs and appends a newline; equivalent to PRINT(STR, END = "\n").
+
+  EPRINT(Str STR) -> NO_RETURN_TYPE
+    Outputs to standard error.
+
+  Examples:
+    VAL name String = CALL INPUT("Please enter your name: ") @
+    CALL PRINT("hello") @
+    CALL PRINT("0h0eolwloon lwdonrbled?!", END = "\n", BEGIN = "", STEP = 2) @
+
+9.2 String Functions
+  CONCAT(String a, String b) -> String
+  LENGTH(String s) -> Integer
+  SUBSTR(String s, Integer start, Integer len) -> String
+  INDEXOF(String s, String sub) -> Integer
+  CONTAINS(String s, String sub) -> Bool
+  STARTSWITH(String s, String prefix) -> Bool
+  ENDSWITH(String s, String suffix) -> Bool
+  REPLACE(String s, String old, String new) -> String
+  SPLIT(String s, String sep) -> String(ARRAY)
+  TRIM(String s) -> String
+  UPPER(String s) -> String
+  LOWER(String s) -> String
+  TO_CHAR_ARRAY(String s) -> Character(ARRAY)
+
+  Rules:
+    1. These functions are equivalent to String member functions; see Appendix B.
+    2. Strings are immutable, and functions return a new string.
+    3. INDEXOF returns -1 when not found.
+
+  Examples:
+    CALL PRINT(CONCAT("hello", " world")) @
+    VAL n Integer = CALL LENGTH("CSFC") @
+    VAL part String = CALL SUBSTR("hello", 1, 3) @
+
+9.3 Mathematical Functions
+  ABS(x) -> same type
+  SQRT(Decimal x) -> Decimal
+  POW(Decimal base, Decimal exp) -> Decimal
+  ROUND(Decimal x, Integer n) -> Decimal
+  FLOOR(Decimal x) -> Integer
+  CEIL(Decimal x) -> Integer
+  TRUNC(Decimal x) -> Integer
+  MIN(a, b) -> same type
+  MAX(a, b) -> same type
+  CLAMP(x, min, max) -> same type
+  GCD(Integer a, Integer b) -> Integer
+  LCM(Integer a, Integer b) -> Integer
+  PERM(Integer n, Integer k) -> Integer
+  COMB(Integer n, Integer k) -> Integer
+  FACTORIAL(Decimal x) -> Decimal
+  DMOD(Decimal a, Decimal b) -> Decimal
+
+  Rules:
+    1. Out-of-range mathematical function arguments are treated as runtime errors.
+    2. The argument of SQRT must be non-negative.
+    3. The arguments of GCD / LCM must be non-negative.
+    4. PERM / COMB require n >= k >= 0.
+
+  Examples:
+    VAL r Decimal = CALL SQRT(9.0) @
+    VAL m Integer = CALL GCD(12, 18) @
+
+9.4 Regular Expression Functions
+  MATCH(Regex re, String s) -> Bool
+  FIND(Regex re, String s) -> String
+  FINDALL(Regex re, String s) -> String(ARRAY)
+  REPLACE_REGEX(Regex re, String s, String replacement) -> String
+  SPLIT_REGEX(Regex re, String s) -> String(ARRAY)
+  COMPILE_REGEX(String pattern, String flags = "") -> Regex
+
+  Rules:
+    1. The Regex type is described in Section 5.
+    2. Regular expression syntax and flags are given in Appendix B and Section 19.
+    3. Compilation failure returns NULL or throws an error, as defined by the implementation.
+
+  Examples:
+    VAL re Regex = CALL COMPILE_REGEX("\\d+") @
+    VAL ok Bool = CALL MATCH(re, "abc123") @
+    VAL nums String(ARRAY) = CALL FINDALL(re, "a1b22") @
+
+9.5 Formatting Functions
+  FORMAT(FormatString fmt, ...) -> String
+  FORMAT_STRING(String fmt, ...) -> String
+
+  Rules:
+    1. Placeholders use {}, replaced in order.
+    2. Positional placeholders such as {0} and {1} are supported.
+    3. Formatting argument types must match the placeholders.
+    4. A mismatch between the number of placeholders and the number of arguments is treated as an error.
+
+  Examples:
+    VAL s String = CALL FORMAT("hello {}", "CSFC") @
+    VAL t String = CALL FORMAT("{0} + {1} = {2}", 1, 2, 3) @
+
+9.6 Type Conversion Functions
+  TO_INTEGER(x) -> Integer
+  TO_DECIMAL(x) -> Decimal
+  TO_STRING(x) -> String
+  TO_BOOL(x) -> Bool
+  CAST(type, x) -> type
+
+  Rules:
+    1. Conversion failure is treated as a runtime error or returns NULL, as defined by the implementation.
+    2. When converting a string to a numeric value, an invalid format is treated as a conversion failure.
+    3. Numeric-to-string conversion uses the default format.
+
+  Examples:
+    VAL i Integer = CALL TO_INTEGER("123") @
+    VAL s String = CALL TO_STRING(123) @
+
+9.7 System and Time Functions
+  NOW() -> Integer
+    Returns the current timestamp; the unit is implementation-defined, milliseconds recommended.
+  TIME() -> Integer
+    Returns the current Unix timestamp in seconds.
+  SLEEP(Integer ms) -> NO_RETURN_TYPE
+    Sleeps for the specified number of milliseconds.
+  EXIT(Integer code) -> NO_RETURN_TYPE
+    Terminates the program with the specified exit code.
+  GETENV(String name) -> String
+    Reads an environment variable; returns NULL if it does not exist.
+  SETENV(String name, String value) -> Bool
+    Sets an environment variable.
+
+  Examples:
+    CALL SLEEP(1000) @
+    VAL ts Integer = CALL TIME() @
+    CALL EXIT(0) @
+
+9.8 Random Number Functions
+  RANDOM() -> Decimal
+    Returns a random decimal in [0, 1).
+  RANDINT(Integer min, Integer max) -> Integer
+    Returns a random integer in [min, max].
+  SEED(Integer seed) -> NO_RETURN_TYPE
+    Sets the random seed.
+
+  Examples:
+    CALL SEED(42) @
+    VAL r Integer = CALL RANDINT(1, 100) @
+
+9.9 Array Functions
+  ARRAY_LENGTH(ARRAY a) -> Integer
+  ARRAY_GET(ARRAY a, Integer index) -> element type
+  ARRAY_SET(ARRAY a, Integer index, element type value) -> NO_RETURN_TYPE
+  ARRAY_PUSH(ARRAY a, element type value) -> NO_RETURN_TYPE
+  ARRAY_POP(ARRAY a) -> element type
+  ARRAY_INSERT(ARRAY a, Integer index, element type value) -> NO_RETURN_TYPE
+  ARRAY_REMOVE(ARRAY a, Integer index) -> element type
+  ARRAY_SLICE(ARRAY a, Integer start, Integer len) -> ARRAY
+
+  Rules:
+    1. Array types are written as type_name(ARRAY); see Section 5.
+    2. Out-of-bounds indices are treated as runtime errors.
+    3. ARRAY_PUSH / ARRAY_POP are used with mutable arrays.
+
+  Examples:
+    VAL arr Integer(ARRAY) = CALL ARRAY_NEW(10) @
+    CALL ARRAY_SET(arr, 0, 42) @
+    VAL v Integer = CALL ARRAY_GET(arr, 0) @
+
+9.10 Standard Library-Related Errors
+  The following situations are treated as standard library-related errors:
+    1. Argument count or type mismatch.
+    2. Argument out of range.
+    3. Conversion failure.
+    4. Regular expression compilation failure.
+    5. Formatting placeholder and argument mismatch.
+    6. Array index out of bounds.
+    7. An environment variable does not exist and NULL is not handled.
+
+
+
+
+
+
+10. On Conditional Statements
+
+This section defines CSFC conditional statements. Conditional statements select a branch to execute based on a Bool expression. Conditional statements use the IF / BEGIN_IF / ELSE / BEGIN_ELSE / END_ELSE / END_IF block structure. Block headers are not followed by '@', and ordinary statements inside blocks must end with '@'.
+
+10.1 IF Statement
+  Basic syntax:
+    IF (condition)
+    BEGIN_IF
+        statement_block
+    END_IF
+
+  Rules:
+    1. The condition must be a Bool expression.
+    2. IF (condition) is the condition header and is not followed by '@'.
+    3. BEGIN_IF marks the start of the block and is not followed by '@'.
+    4. END_IF marks the end of the block and is not followed by '@'.
+    5. BEGIN_IF and END_IF must appear in pairs.
+    6. Ordinary statements inside the block must end with '@'.
+    7. When the condition is TRUE, the statements in the block are executed; otherwise, they are skipped.
+    8. The block may be empty.
+
+  Example:
+    IF (x > 0)
+    BEGIN_IF
+        CALL PRINT("positive number") @
+    END_IF
+
+10.2 IF-ELSE Statement
+  Syntax:
+    IF (condition)
+    BEGIN_IF
+        statement_block_1
+    ELSE
+    BEGIN_ELSE
+        statement_block_2
+    END_ELSE
+    END_IF
+
+  Rules:
+    1. If the condition is TRUE, statement_block_1 is executed; otherwise, statement_block_2 is executed.
+    2. ELSE is the else header and is not followed by '@'.
+    3. BEGIN_ELSE marks the start of the else block and is not followed by '@'.
+    4. END_ELSE marks the end of the else block and is not followed by '@'.
+    5. END_IF ends the entire conditional statement and is not followed by '@'.
+    6. An IF has at most one ELSE.
+    7. An ELSE must pair with the nearest unmatched IF.
+
+  Example:
+    IF (x > 0)
+    BEGIN_IF
+        CALL PRINT("positive number") @
+    ELSE
+    BEGIN_ELSE
+        CALL PRINT("non-positive number") @
+    END_ELSE
+    END_IF
+
+10.3 ELSE-IF Chain
+  Syntax:
+    IF (condition_1)
+    BEGIN_IF
+        statement_block_1
+    ELIF (condition_2)
+    BEGIN_ELIF
+        statement_block_2
+    ELIF (condition_3)
+    BEGIN_ELIF
+        statement_block_3
+    ELSE
+    BEGIN_ELSE
+        statement_block_4
+    END_ELSE
+    END_IF
+
+  Rules:
+    1. Conditions are evaluated in order; the first branch whose condition is TRUE is executed, and the rest are skipped.
+    2. ELSE (condition) is a condition header and is not followed by '@'.
+    3. BEGIN_ELIF marks the start of the block and is not followed by '@'.
+    4. BEGIN_ELIF must appear after BEGIN_IF and before BEGIN_ELSE.
+    5. The ELSE branch is optional and must come last.
+    6. All branches share a single END_IF.
+
+  Example:
+    IF (score >= 90)
+    BEGIN_IF
+        CALL PRINT("A") @
+    ELIF (score >= 80)
+    BEGIN_ELIF
+        CALL PRINT("B") @
+    ELIF (score >= 60)
+    BEGIN_ELIF
+        CALL PRINT("C") @
+    ELSE
+    BEGIN_ELSE
+        CALL PRINT("D") @
+    END_ELSE
+    END_IF
+
+10.4 Nested Conditionals
+  Conditional statements can be nested.
+
+  Rules:
+    1. An inner IF must be completely contained within the statement block of some branch.
+    2. An inner END_IF and an outer END_IF must not cross.
+    3. Nesting levels are reflected by indentation; indentation rules are given in 1.3.
+
+  Example:
+    IF (x > 0)
+    BEGIN_IF
+        IF (x > 10)
+        BEGIN_IF
+            CALL PRINT("greater than 10") @
+        ELSE
+        BEGIN_ELSE
+            CALL PRINT("1 to 10") @
+        END_ELSE
+        END_IF
+    ELSE
+    BEGIN_ELSE
+        CALL PRINT("non-positive number") @
+    END_ELSE
+    END_IF
+
+10.5 Conditional Expressions
+  A conditional expression must be of type Bool.
+
+  Rules:
+    1. Bool variables, comparison expressions, and logical expressions may be used directly.
+    2. Integer or String values may not be used directly as conditions.
+    3. When checking for non-null or non-zero, an explicit comparison must be used.
+    4. Logical operation short-circuit rules are given in 7.2.
+
+  Examples:
+    IF (flag)
+    BEGIN_IF
+        CALL PRINT("flag is TRUE") @
+    END_IF
+
+    IF (s != NULL)
+    BEGIN_IF
+        CALL PRINT(s) @
+    END_IF
+
+10.6 Conditional Statements and the Statement Terminator
+  IF (condition), BEGIN_IF, ELSE, BEGIN_ELSE, END_ELSE, END_IF,
+  ELIF (condition), and BEGIN_ELIF are not followed by '@'.
+  Ordinary statements inside blocks must be followed by '@'.
+
+  Correct:
+    IF (x > 0)
+    BEGIN_IF
+        x = x - 1 @
+    END_IF
+
+  Incorrect:
+    IF (x > 0) @
+    BEGIN_IF
+        x = x - 1 @
+    END_IF
+
+10.7 Conditional Statement-Related Errors
+  The following situations are treated as conditional statement-related errors:
+    1. Missing END_IF.
+    2. ELSE or BEGIN_ELSE has no corresponding IF.
+    3. END_ELSE has no corresponding BEGIN_ELSE.
+    4. ELIF or ELSE appears after ELSE.
+    5. The condition expression is not Bool.
+    6. A block header has '@', or an ordinary statement inside a block is missing '@'.
+    7. Nested blocks cross.
+    8. Inconsistent indentation.
+
+
+
+
+
+11. On Loops
+
+This section defines CSFC loop statements. Loop statements are used to repeatedly execute a statement block. Loops use the WHILE / BEGIN_WHILE / END_WHILE and FOR / BEGIN_FOR / END_FOR block structures. Block headers are not followed by '@', and ordinary statements inside blocks must end with '@'.
+
+11.1 WHILE Loop
+  Syntax:
+    WHILE (condition)
+    BEGIN_WHILE
+        statement_block
+    END_WHILE
+
+  Rules:
+    1. The condition must be a Bool expression.
+    2. WHILE (condition) is the loop header and is not followed by '@'.
+    3. BEGIN_WHILE marks the start of the block and is not followed by '@'.
+    4. END_WHILE marks the end of the block and is not followed by '@'.
+    5. BEGIN_WHILE and END_WHILE must appear in pairs.
+    6. The condition is evaluated before each iteration; when it is TRUE, the statements in the block are executed.
+    7. When the condition is FALSE, the loop exits.
+    8. Ordinary statements inside the block must end with '@'.
+    9. The block may be empty, but an empty loop may never terminate, so this is recommended to be avoided.
+
+  Example:
+    VAL i Integer = 0 @
+    WHILE (i < 10)
+    BEGIN_WHILE
+        CALL PRINT(i) @
+        i = i + 1 @
+    END_WHILE
+
+11.2 FOR Loop
+  FOR supports three forms:
+    1. FOR (count)
+    2. FOR (condition)
+    3. FOR (initialization ? condition ? update)
+
+  Syntax:
+    FOR (count)
+    BEGIN_FOR
+        statement_block
+    END_FOR
+
+    FOR (condition)
+    BEGIN_FOR
+        statement_block
+    END_FOR
+
+    FOR (initialization ? condition ? update)
+    BEGIN_FOR
+        statement_block
+    END_FOR
+
+  Rules:
+    1. The FOR header is not followed by '@'.
+    2. BEGIN_FOR marks the start of the block and is not followed by '@'.
+    3. END_FOR marks the end of the block and is not followed by '@'.
+    4. BEGIN_FOR and END_FOR must appear in pairs.
+    5. Ordinary statements inside the block must end with '@'.
+
+11.3 FOR (count)
+  Syntax:
+    FOR (count)
+    BEGIN_FOR
+        statement_block
+    END_FOR
+
+  Rules:
+    1. The count must be an Integer expression.
+    2. The loop executes the specified number of times, from 0 to count - 1.
+    3. When the count is 0 or negative, the loop body is not executed.
+    4. The loop variable is implicitly provided by the implementation and cannot be referenced directly by the user.
+    5. If a loop variable is needed, use the three-part FOR.
+
+  Example:
+    FOR (10)
+    BEGIN_FOR
+        CALL PRINT("hello") @
+    END_FOR
+
+11.4 FOR (condition)
+  Syntax:
+    FOR (condition)
+    BEGIN_FOR
+        statement_block
+    END_FOR
+
+  Rules:
+    1. The condition must be a Bool expression.
+    2. The condition is evaluated before each iteration; when it is TRUE, the statements in the block are executed.
+    3. When the condition is FALSE, the loop exits.
+    4. The only difference from WHILE is the keyword; the semantics are the same.
+
+  Example:
+    VAL i Integer = 0 @
+    FOR (i < 10)
+    BEGIN_FOR
+        CALL PRINT(i) @
+        i = i + 1 @
+    END_FOR
+
+11.5 FOR (initialization ? condition ? update)
+  Syntax:
+    FOR (initialization ? condition ? update)
+    BEGIN_FOR
+        statement_block
+    END_FOR
+
+  Rules:
+    1. The three parts are separated by '?', and there must be exactly two '?' characters.
+    2. The initialization part is executed only once and may be a variable declaration or an assignment.
+    3. The condition part must be a Bool expression and is evaluated before each iteration.
+    4. The update part is executed after each iteration.
+    5. All three parts may be empty; an empty condition is treated as TRUE and may cause an infinite loop.
+    6. The scope of variables declared in the initialization part is limited to the loop header and the loop body.
+
+  Example:
+    FOR (VAL i Integer = 0 ? i < 10 ? i = i + 1)
+    BEGIN_FOR
+        CALL PRINT(i) @
+    END_FOR
+
+11.6 FOR Form Determination
+  The content inside the FOR parentheses is determined by the following rules:
+    1. If it contains exactly two '?' characters, it is parsed as the three-part form.
+    2. If it contains no '?', and the expression type is Integer, it is parsed as FOR (count).
+    3. If it contains no '?', and the expression type is Bool, it is parsed as FOR (condition).
+    4. Any other case is treated as a syntax error.
+
+  Examples:
+    FOR (10)                          $ count $
+    FOR (i < 10)                      $ condition $
+    FOR (VAL i Integer = 0 ? i < 10 ? i = i + 1)   $ three-part form $
+
+11.7 BREAK and CONTINUE
+  BREAK is used to immediately exit the current loop.
+  CONTINUE is used to skip the current iteration and proceed to the next iteration.
+
+  Syntax:
+    BREAK @
+    CONTINUE @
+
+  Rules:
+    1. BREAK and CONTINUE are ordinary statements and must end with '@'.
+    2. BREAK exits the innermost loop.
+    3. CONTINUE skips the remaining statements of the current iteration of the innermost loop.
+    4. Using BREAK or CONTINUE outside a loop is treated as an error.
+    5. BREAK and CONTINUE affect only the innermost loop.
+
+  Example:
+    FOR (VAL i Integer = 0 ? i < 10 ? i = i + 1)
+    BEGIN_FOR
+        IF (i == 5)
+        BEGIN_IF
+            BREAK @
+        END_IF
+        IF (i % 2 == 0)
+        BEGIN_IF
+            CONTINUE @
+        END_IF
+        CALL PRINT(i) @
+    END_FOR
+
+11.8 Nested Loops
+  Loops can be nested.
+
+  Rules:
+    1. An inner loop must be completely contained within the statement block of the outer loop.
+    2. An inner END_WHILE / END_FOR and an outer one must not cross.
+    3. BREAK and CONTINUE act only on the innermost loop.
+    4. To break out of multiple levels, use a flag variable or RETURN.
+    5. Nesting levels are reflected by indentation; indentation rules are given in 1.3.
+
+  Example:
+    FOR (3)
+    BEGIN_FOR
+        FOR (3)
+        BEGIN_FOR
+            CALL PRINT("x") @
+        END_FOR
+    END_FOR
+
+11.9 Loops and the Statement Terminator
+  WHILE (condition), BEGIN_WHILE, END_WHILE,
+  FOR (...), BEGIN_FOR, and END_FOR are not followed by '@'.
+  Ordinary statements inside blocks must be followed by '@'.
+
+  Correct:
+    WHILE (i < 10)
+    BEGIN_WHILE
+        i = i + 1 @
+    END_WHILE
+
+  Incorrect:
+    WHILE (i < 10) @
+    BEGIN_WHILE
+        i = i + 1 @
+    END_WHILE
+
+11.10 Loop-Related Errors
+  The following situations are treated as loop-related errors:
+    1. Missing END_WHILE or END_FOR.
+    2. BEGIN_WHILE / BEGIN_FOR has no corresponding header.
+    3. The loop condition is not Bool.
+    4. The count in FOR (count) is not Integer.
+    5. The three-part FOR is missing '?' or does not have exactly 2 '?' characters.
+    6. BREAK or CONTINUE appears outside a loop.
+    7. A block header has '@', or an ordinary statement inside a block is missing '@'.
+    8. Nested loop blocks cross.
+    9. Inconsistent indentation.
+
+
+
+
+
+
+12. On Compilation
+
+This section defines the compilation model, compilation options, diagnostics, and artifacts of CSFC. CSFC is a statically compiled language; source code is compiled into a *.exe executable file before running.
+
+12.1 Compilation Unit
+  A compilation unit is the basic unit processed at one time by the CSFC compiler.
+
+  Rules:
+    1. One compilation unit corresponds to one source file.
+    2. Compilation units are organized by module; see Section 13.
+    3. Every executable program must have a MAIN function; see 3.10.
+    4. Library modules do not require MAIN.
+    5. Dependencies between compilation units are established through module imports.
+
+12.2 Compilation Process
+  CSFC compilation is divided into the following stages:
+    1. Lexical analysis: source file → token stream; rules are given in Section 1.
+    2. Syntax analysis: token stream → abstract syntax tree.
+    3. Semantic analysis: type checking, scope checking, constant checking.
+    4. Intermediate code generation: abstract syntax tree → intermediate representation.
+    5. Target code generation: intermediate representation → target code.
+    6. Linking: combine object files and libraries to produce *.exe.
+
+  Rules:
+    1. If a previous stage fails, subsequent stages are terminated.
+    2. Lexical errors and syntax errors must report line and column numbers.
+    3. Semantic errors must report the relevant types and positions.
+    4. No additional optimization is performed; the compilation result directly corresponds to the intermediate representation after semantic analysis.
+
+12.3 Compilation Options
+  Compilation options begin with '--' and are written in the compilation command or at the top of the source file.
+
+  Common options:
+    --unicode        allow Unicode letters in identifiers; see 1.5
+    --output <path>  specify the output *.exe path
+    --target <name>  specify the target platform
+    --debug          generate debug information
+    --warn <level>   warning level, default 1
+    --werror         treat warnings as errors
+    --nowarning      do not output any warnings
+    --no-stdlib      do not link the standard library
+    --check          only perform checking, do not generate *.exe
+    --version        display the compiler version
+
+  Rules:
+    1. Unknown options are treated as compilation errors.
+    2. Command-line options take precedence over source-file directives.
+    3. No optimization-level option is provided; the compiler performs no additional optimization.
+    4. --nowarning only controls whether warnings are output; it does not change whether warnings are produced.
+    5. --werror treats all warnings as errors, including warnings not output due to --nowarning.
+    6. When --nowarning and --werror are used together:
+       warnings are not output, but they still cause compilation to fail.
+
+12.4 Compilation Directives
+
+
+
+
+
+    (removed by the author)
+
+
+
+
+
+
+
+
+12.5 Diagnostics
+  Compilation diagnostics are divided into:
+    1. Errors: must be fixed; compilation fails.
+    2. Warnings: do not prevent compilation but indicate potential problems.
+    3. Notes: optional information.
+
+  Recommended diagnostic format:
+    filename:line:column: level: message
+
+  Examples:
+    main.csfc:10:5: error: variable x is not declared
+    main.csfc:12:1: warning: reading an uninitialized variable
+
+  Rules:
+    1. Errors must report a position.
+    2. Warnings are recommended to report a position.
+    3. Diagnostics use the actual line numbers of the source file; multi-line comments do not change line numbers; see 1.4.
+    4. When --nowarning is enabled, no warnings are output.
+    5. When --werror is enabled, all warnings are treated as errors, including warnings that are not output.
+    6. When --nowarning and --werror are used together:
+       warnings are not output but are still treated as errors, and compilation fails.
+
+12.6 Target Platform
+  The target platform is specified by --target.
+
+  Rules:
+    1. If unspecified, the host platform is used.
+    2. The target platform affects the width and precision of types such as Integer, Decimal, and Size_t.
+    3. Cross-platform compilation requires standard library support for the target platform.
+    4. Target-platform-related constants are given in Section 6.
+
+12.7 Compilation Artifacts
+  The compilation artifact is always a *.exe executable file.
+
+  Rules:
+    1. The default output name is the source file name with the extension removed, plus .exe.
+    2. --output can specify the output path.
+    3. With --check, no *.exe is generated.
+    4. No other artifact types are generated.
+
+12.8 Restrictions on User Code
+  During compilation, the user code prohibition rules in Section 14 must be checked.
+
+  Rules:
+    1. USERCODE is not allowed to use BigInt or BigFloat.
+    2. USERCODE is not allowed to use constructs related to undefined behavior.
+    3. Violating the prohibition rules is treated as a compilation error.
+
+12.9 Compilation-Related Errors
+  The following situations are treated as compilation-related errors:
+    1. Unknown compilation option.
+    2. Illegal position for a compilation directive.
+    3. Lexical, syntax, or semantic errors.
+    4. Missing MAIN when the target is an executable program.
+    5. Unsupported target platform.
+    6. The output path is not writable.
+    7. Violation of the user code prohibition rules.
+    8. A warning occurs under --werror, including warnings that are not output.
+
+
+
+
+
+13. On Module Imports
+
+This section defines the module import mechanism of CSFC. Modules are based on source files, and other .csfc files are imported using the IMPORT keyword. After import, module symbols are used according to visibility rules.
+
+13.1 Modules and Source Files
+  Rules:
+    1. One .csfc source file corresponds to one module.
+    2. The module name defaults to the source file name with the .csfc suffix removed.
+    3. A module may contain variables, functions, constants, and struct definitions.
+    4. An executable module must contain MAIN; see 3.10.
+    5. Library modules do not require MAIN.
+
+13.2 Import Syntax
+  Use the IMPORT keyword to import modules.
+
+  Syntax:
+    IMPORT path @
+
+  Examples:
+    IMPORT math.csfc @
+    IMPORT utils/string.csfc @
+    IMPORT ./local.csfc @
+    IMPORT ../lib/array.csfc @
+
+  Rules:
+    1. IMPORT is an ordinary statement and must end with '@'.
+    2. The path must include the .csfc suffix.
+    3. The path may be relative or absolute.
+    4. A relative path is resolved relative to the directory containing the current source file.
+    5. Import statements must be at the top level of a module and cannot be written inside functions or blocks.
+    6. The same module may be imported multiple times but is loaded only once.
+
+13.3 Import Path Rules
+  1. Paths use '/' as the separator; the compiler converts this across platforms.
+  2. Paths are case-sensitive; whether case matters is determined by the file system.
+  3. Paths must not contain empty segments or special segments other than '.' or '..'.
+  4. Paths must not point to directories.
+  5. Paths must not be empty.
+  6. Importing oneself is not allowed.
+
+  Examples:
+    Valid: IMPORT math.csfc @
+    Valid: IMPORT ../lib/array.csfc @
+    Invalid: IMPORT math @              $ missing .csfc suffix $
+    Invalid: IMPORT @                   $ empty path $
+    Invalid: IMPORT self.csfc @         $ importing oneself $
+
+13.4 Import Order and Initialization
+  Rules:
+    1. Imports are resolved in the order in which they appear.
+    2. Global variables of imported modules are initialized at import time.
+    3. The initialization order of global variables follows a dependency topological sort.
+    4. If circular dependencies exist, handle them according to 13.7.
+    5. Code before an import statement cannot use symbols from the imported module.
+
+13.5 Symbol Visibility
+  Rules:
+    1. Public symbols of an imported module can be used directly in the current module.
+    2. Public symbols include: functions, constants, structs, and global variables.
+    3. Symbols beginning with '_' are module-private and are not exposed externally.
+    4. Private symbols cannot be referenced by other modules.
+    5. When symbols with the same name conflict, the module name prefix must be used to qualify them.
+
+  Examples:
+    IMPORT math.csfc @
+    VAL x Integer = CALL math.add(1, 2) @   $ use the module name prefix $
+    VAL y Integer = CALL add(1, 2) @        $ can be used directly when there is no conflict $
+
+13.6 Module Name Prefix
+  Syntax:
+    module_name.symbol_name
+
+  Rules:
+    1. The module name defaults to the file name with .csfc removed.
+    2. Module name rules are the same as identifiers; see 1.5.
+    3. Module names must not conflict with keywords.
+    4. The module name prefix is used to resolve same-name conflicts.
+    5. The module name may be omitted, provided there is no conflict.
+
+  Examples:
+    math.add
+    string.length
+    array.push
+
+13.7 Circular Imports
+  Rules:
+    1. Modules are allowed to import each other, but the initialization order must be determinable.
+    2. If circular imports make the initialization order undeterminable, this is treated as a compilation error.
+    3. Circular imports are recommended to be avoided; when needed, split common parts into a separate module.
+    4. Circular import detection is performed during semantic analysis.
+
+13.8 Duplicate Imports
+  Rules:
+    1. Importing the same module multiple times loads it only once.
+    2. Duplicate imports do not reinitialize global variables.
+    3. Duplicate imports do not produce additional symbol copies.
+
+13.9 Imports and Compilation
+  Rules:
+    1. Imported modules participate in compilation; see 12.1.
+    2. Import paths must be resolvable by the compiler.
+    3. Missing import files are treated as compilation errors.
+    4. Imported files must pass lexical, syntax, and semantic checking.
+
+13.10 Module Import-Related Errors
+  The following situations are treated as module import-related errors:
+    1. Missing the .csfc suffix.
+    2. Empty or invalid path.
+    3. Importing oneself.
+    4. The imported file does not exist.
+    5. IMPORT is written inside a function or block.
+    6. IMPORT is missing '@'.
+    7. A symbol conflict occurs and the module name prefix is not used.
+    8. Referencing a private symbol.
+    9. Circular imports make the initialization order undeterminable.
+
+
+
+
+14. On Exceptions
+
+This section defines the two capture mechanisms of CSFC:
+  1. try-catch: captures runtime exceptions.
+  2. _TRY_-_CATCH_: captures compile-time errors and cannot be written at global scope.
+
+14.1 try-catch
+  Syntax:
+    TRY
+    BEGIN_TRY
+        statement_block
+    CATCH (exception_type variable_name)
+    BEGIN_CATCH
+        handler_statement_block
+    END_CATCH
+    END_TRY
+
+  Rules:
+    1. TRY / BEGIN_TRY / CATCH / BEGIN_CATCH / END_CATCH / END_TRY are not followed by '@'.
+    2. Ordinary statements inside blocks must end with '@'.
+    3. Runtime exceptions thrown in the statement block are caught by CATCH.
+    4. The exception type must match, or be a parent type.
+    5. There may be multiple CATCH clauses, matched in order.
+    6. When no CATCH matches, the exception propagates upward.
+    7. A FINALLY block may be present for cleanup; see 14.3.
+
+  Example:
+    TRY
+    BEGIN_TRY
+        VAL x Integer = (CALL divide(1, 0)) @
+    CATCH (DivideByZeroException e)
+    BEGIN_CATCH
+        CALL PRINT("divide by zero error") @
+    END_CATCH
+    END_TRY
+
+14.2 _TRY_-_CATCH_
+  Syntax:
+    _TRY_
+    BEGIN__TRY_
+        statement_block
+    _CATCH_ (error_type variable_name)
+    BEGIN__CATCH_
+        handler_statement_block
+    END__CATCH_
+    END__TRY_
+
+  Rules:
+    1. _TRY_-_CATCH_ captures compile-time errors, not runtime exceptions.
+    2. It cannot be written at global scope; it may only be written inside functions or blocks.
+    3. Statements in the block are checked during compilation; if a compile error of the specified type occurs, the _CATCH_ block is entered.
+    4. Error types include: lexical errors, syntax errors, type errors, range errors, etc.
+    5. The _CATCH_ block itself must also compile successfully.
+    6. _TRY_-_CATCH_ cannot catch compile errors inside the _CATCH_ block.
+    7. Unmatched compile errors still cause compilation to fail.
+
+  Example:
+    _TRY_
+    BEGIN__TRY_
+        VAL x Integer = "not a number" @   $ type error $
+    _CATCH_ (TypeError e)
+    BEGIN__CATCH_
+        CALL PRINT("type error: ") @
+        CALL PRINT(CALL e.message()) @
+    END__CATCH_
+    END__TRY_
+
+14.3 FINALLY
+  try-catch may have a FINALLY block.
+
+  Syntax:
+    TRY
+    BEGIN_TRY
+        statement_block
+    CATCH (exception_type variable_name)
+    BEGIN_CATCH
+        handler_statement_block
+    END_CATCH
+    FINALLY
+    BEGIN_FINALLY
+        cleanup_statement_block
+    END_FINALLY
+    END_TRY
+
+  Rules:
+    1. The FINALLY block is executed whether or not an exception occurs.
+    2. The FINALLY block does not catch exceptions; it only performs cleanup.
+    3. A RETURN in the FINALLY block overrides the previous return value; this is recommended to be avoided.
+
+14.4 Throwing Exceptions
+  Use THROW to throw runtime exceptions.
+
+  Syntax:
+    THROW exception_object @
+
+  Rules:
+    1. THROW is an ordinary statement and must end with '@'.
+    2. The exception object must be of an exception type or a derived type.
+    3. An uncaught exception causes the program to terminate.
+    4. Standard exception types are given in Section 9 (standard library).
+
+  Example:
+    THROW DivideByZeroException("divisor is 0") @
+
+14.5 Exception Types
+  Rules:
+    1. Exception types are defined using structs or classes; see Section 16.
+    2. Standard exception types are provided by the standard library.
+    3. Exception types must be copyable or movable.
+    4. An exception object must contain at least a message() method.
+
+14.6 Scope Restrictions
+  Rules:
+    1. try-catch may be written in functions, blocks, and global initialization.
+    2. _TRY_-_CATCH_ may only be written inside functions or blocks and cannot be written at global scope.
+    3. _TRY_-_CATCH_ cannot be nested inside the _CATCH_ block of another _TRY_-_CATCH_.
+    4. try-catch may be nested, matching the innermost one.
+
+14.7 Exception and Compile Error Capture-Related Errors
+  The following situations are treated as related errors:
+    1. TRY is missing END_TRY.
+    2. CATCH has no corresponding TRY.
+    3. _TRY_-_CATCH_ is written at global scope.
+    4. _CATCH_ has no corresponding _TRY_.
+    5. The object thrown by THROW is not an exception type.
+    6. An illegal RETURN appears in a FINALLY block.
+    7. The exception type does not match and no CATCH matches.
+
+
+
+
+
+
+
+15. On Prohibitions for User Code
+
+This section defines the constructs, types, and behaviors that are not allowed in USERCODE. Code that violates the prohibition rules is treated as a compilation error, and the compiler checks it in Section 12.8.
+
+15.1 Scope of USERCODE
+  USERCODE refers to CSFC source code written by users.
+  The standard library, compiler-internal implementation, and runtime are not part of USERCODE.
+  The user code prohibition rules constrain only USERCODE.
+
+15.2 Prohibition on Using BigInt and BigFloat
+  Rules:
+    1. USERCODE is not allowed to use BigInt.
+    2. USERCODE is not allowed to use BigFloat.
+    3. USERCODE uses Integer and Decimal as external interfaces; see Section 5.
+    4. Violating this clause is treated as a compilation error.
+
+15.3 Prohibition on Relying on Undefined Behavior
+  Rules:
+    1. Relying on the specific value of a junk value is not allowed; see 2.9.
+    2. Relying on the specific result of integer overflow is not allowed; see 7.3.
+    3. Relying on the result of shifting beyond the bit width is not allowed; see 7.5.
+    4. Relying on the contents of uninitialized memory is not allowed.
+    5. Violating this clause is treated as a compilation error or runtime error, as defined by the implementation.
+
+15.4 Prohibition on Out-of-Bounds Access
+  Rules:
+    1. Array index out of bounds is not allowed; see 9.9.
+    2. Pointer dereference out of bounds is not allowed; see Section 17.
+    3. Accessing freed memory is not allowed; see Section 18.
+    4. Violating this clause is treated as a runtime error.
+
+15.5 Prohibition on Undeclared or Undefined Symbols
+  Rules:
+    1. Using undeclared variables, functions, or types is not allowed.
+    2. Calling undefined functions is not allowed.
+    3. Referencing nonexistent modules is not allowed; see Section 13.
+    4. Violating this clause is treated as a compilation error.
+
+15.6 Prohibition on Type Violations
+  Rules:
+    1. Implicit conversion of incompatible types is not allowed; see 5.9.
+    2. Assigning a String to an Integer variable is not allowed.
+    3. Assigning to a constant is not allowed; see 6.1.
+    4. Using undefined types is not allowed.
+    5. Violating this clause is treated as a compilation error.
+
+15.7 Prohibition on Breaking Scope
+  Rules:
+    1. Accessing a variable inside a block from outside the block is not allowed; see 2.4.
+    2. Referencing private module symbols is not allowed; see 13.5.
+    3. Using _TRY_-_CATCH_ at global scope is not allowed; see 14.6.
+    4. Violating this clause is treated as a compilation error.
+
+15.8 Prohibition on File and System Abuse
+  Rules:
+    1. Reading from or writing to a closed file is not allowed; see Section 8.
+    2. Writing in read-only mode is not allowed; see Section 8.
+    3. Accessing system resources without permission is not allowed.
+    4. Violating this clause is treated as a runtime error.
+
+15.9 Prohibition on Violating Compilation Restrictions
+  Rules:
+    1. Using unknown compilation options is not allowed; see 12.3.
+    2. Writing compilation directives in illegal positions is not allowed; see 12.4.
+    3. Generating *.exe while missing MAIN is not allowed; see 12.7.
+    4. Violating this clause is treated as a compilation error.
+
+15.10 User Code Prohibition-Related Errors
+  The following situations are treated as user code prohibition-related errors:
+    1. Using BigInt or BigFloat.
+    2. Relying on undefined behavior.
+    3. Out-of-bounds access to arrays, pointers, or freed memory.
+    4. Using undeclared or undefined symbols.
+    5. Type violations.
+    6. Breaking scope.
+    7. File and system abuse.
+    8. Violating compilation restrictions.
+
+
+
+
+
+
+
+
+16. On Structs
+
+This section defines CSFC structs. A struct is used to combine multiple fields into a composite type. Struct names begin with an uppercase letter, and field names follow the same rules as variable names.
+
+16.1 Struct Definition
+  Use BEGIN_STRUCT / END_STRUCT to define a struct.
+
+  Syntax:
+    STRUCT struct_name
+    BEGIN_STRUCT
+        field_definitions
+        member_function_definitions
+    END_STRUCT
+
+  Rules:
+    1. The STRUCT header is not followed by '@'.
+    2. BEGIN_STRUCT and END_STRUCT are not followed by '@'.
+    3. Struct name rules are the same as identifiers; see 1.5, with the first letter uppercase.
+    4. A struct name cannot collide with an existing type, variable, or function.
+    5. A struct may contain fields and member functions.
+    6. Structs cannot be nested to define other structs.
+
+  Example:
+    STRUCT Point
+    BEGIN_STRUCT
+        VAL x Integer @
+        VAL y Integer @
+    END_STRUCT
+
+16.2 Field Definitions
+  Fields are defined using VAL, with the same rules as variable declarations; see 2.1.
+
+  Syntax:
+    VAL field_name type @
+    VAL field_name type = default_value @
+
+  Rules:
+    1. Field name rules are the same as variable names.
+    2. Field types may be basic types, text types, composite types, or other structs.
+    3. Fields may have default values; the default value must be a compile-time constant.
+    4. Fields cannot be NO_RETURN_TYPE or Auto.
+    5. Fields cannot be function types.
+    6. Field names within the same struct cannot be duplicated.
+    7. Field definitions end with '@'.
+
+  Examples:
+    VAL x Integer = 0 @
+    VAL y Integer = 0 @
+    VAL name String = "" @
+
+16.3 Struct Instances
+  A struct instance is declared using the type name.
+
+  Syntax:
+    VAL variable_name struct_name @
+    VAL variable_name struct_name = initialization_expression @
+
+  Examples:
+    VAL p Point @
+    VAL q Point = CALL Point.new(1, 2) @
+
+  Rules:
+    1. Struct instance field access uses '.'.
+    2. Uninitialized struct fields have junk values; see 2.9.
+    3. A struct instance can be assigned to a variable of the same type.
+    4. Different struct types cannot be assigned directly to each other.
+
+16.4 Field Access and Assignment
+  Syntax:
+    instance_name.field_name
+    instance_name.field_name = value @
+
+  Rules:
+    1. Field access returns the field value.
+    2. Field assignment rules are the same as variable assignment; see 2.3.
+    3. The field name must exist in the struct.
+    4. Field access must not go out of bounds or access a nonexistent field.
+
+  Examples:
+    p.x = 1 @
+    p.y = 2 @
+    VAL sum Integer = p.x + p.y @
+
+16.5 Struct Member Functions
+  A struct may define member functions; member function rules are given in Section 18.
+
+  Syntax:
+    FUNCTION return_type method_name ARG(parameter_list)
+    BEGIN_FUNCTION
+        function_body
+    END_FUNCTION
+
+  Rules:
+    1. Member functions are defined between BEGIN_STRUCT and END_STRUCT.
+    2. Member functions can access the fields of the current instance.
+    3. Member functions are invoked through instance_name.method_name(...).
+    4. Member functions cannot have the same name as fields.
+    5. Detailed member function rules are given in Section 18.
+
+  Example:
+    STRUCT Point
+    BEGIN_STRUCT
+        VAL x Integer @
+        VAL y Integer @
+
+        FUNCTION Integer sum ARG(NO_ARGS)
+        BEGIN_FUNCTION
+            RETURN x + y @
+        END_FUNCTION
+    END_STRUCT
+
+16.6 Struct Initialization
+  A struct can be initialized using a constructor.
+
+  Syntax:
+    CALL struct_name.new(argument_list)
+
+  Rules:
+    1. new is the implicit constructor of the struct.
+    2. Arguments are matched in field declaration order.
+    3. Fields not provided use default values; fields without default values receive junk values.
+    4. The constructor returns a struct instance.
+    5. Field-by-field assignment can also be used for initialization.
+
+  Examples:
+    VAL p Point = CALL Point.new(1, 2) @
+    VAL q Point @
+    q.x = 1 @
+    q.y = 2 @
+
+16.7 Structs and ARRAY
+  Structs can be used as array elements.
+
+  Syntax:
+    struct_name(ARRAY)
+
+  Rules:
+    1. ARRAY uses 1-based indexing: the first element's index is 1, and the last is length.
+    2. Array element types must be consistent.
+    3. Field access on a struct array is done through the element index.
+    4. Array index out of bounds is treated as a runtime error.
+
+  Example:
+    VAL points Point(ARRAY) = CALL ARRAY_NEW(3) @
+    CALL ARRAY_SET(points, 1, p) @
+    VAL first Point = CALL ARRAY_GET(points, 1) @
+    CALL PRINT(first.x) @
+
+16.8 Nested Structs
+  Struct fields may be other structs.
+
+  Example:
+    STRUCT Line
+    BEGIN_STRUCT
+        VAL start Point @
+        VAL end Point @
+    END_STRUCT
+
+  Rules:
+    1. Nested struct fields are accessed through multiple levels of '.'.
+    2. Nested structs must not form circular containment.
+    3. Circular containment is treated as a compilation error.
+
+  Example:
+    VAL l Line @
+    l.start.x = 0 @
+    l.end.x = 10 @
+
+16.9 Structs and Pointers
+  Struct pointers are accessed through PTR_TO.
+
+  Syntax:
+    PTR_TO(pointer).field_name
+
+  Rules:
+    1. The struct pointer type is written as struct_name(PTR).
+    2. PTR_TO is used to access the struct pointed to by the pointer.
+    3. Using PTR_TO on NULL or a dangling pointer is treated as an error; see Section 17.
+
+  Example:
+    VAL p Point(PTR) = ADDR q @
+    CALL PTR_TO(p).x = 10 @
+    VAL v Integer = CALL PTR_TO(p).x @
+
+16.10 Struct-Related Errors
+  The following situations are treated as struct-related errors:
+    1. Missing BEGIN_STRUCT or END_STRUCT.
+    2. A struct name collides with an existing symbol.
+    3. Duplicate field names.
+    4. Illegal field type, such as NO_RETURN_TYPE or Auto.
+    5. Accessing a nonexistent field.
+    6. A member function has the same name as a field.
+    7. Circular struct containment.
+    8. Direct assignment between different struct types.
+    9. Struct array index out of bounds.
+    10. Using PTR_TO on NULL or a dangling struct pointer.
+
+
+
+
+
+
+
+
+17. On Pointers
+
+This section defines CSFC pointer types and pointer operations. A pointer stores the address of a variable and accesses the target through dereferencing. Struct pointer types are accessed through PTR_TO.
+
+17.1 Pointer Types
+  Pointer types are written as:
+    type_name(PTR)
+
+  Examples:
+    Integer(PTR)
+    String(PTR)
+    Point(PTR)
+
+  Rules:
+    1. A pointer type consists of "target type + (PTR)".
+    2. A pointer can only point to objects of the same type.
+    3. Pointers to NO_RETURN_TYPE or Auto are not allowed.
+    4. A pointer can be NULL, indicating that it points to no object.
+    5. Struct pointer types are accessed through PTR_TO; see 17.2.
+
+17.2 PTR_TO
+  Struct pointer types are accessed through PTR_TO.
+
+  Syntax:
+    PTR_TO(pointer)
+
+  Rules:
+    1. PTR_TO returns the object pointed to by the pointer.
+    2. Using PTR_TO on NULL is treated as a runtime error.
+    3. Using PTR_TO on a freed object is treated as undefined behavior; see Section 15.4.
+    4. The result of PTR_TO can be used to further access fields or call member functions.
+
+  Example:
+    VAL p Point(PTR) = CALL Point.new(1, 2) @
+    CALL PTR_TO(p).x = 1 @
+    VAL v Integer = CALL PTR_TO(p).x @
+
+17.3 Taking an Address
+  Use ADDR to obtain the address of a variable.
+
+  Syntax:
+    ADDR variable_name
+
+  Example:
+    VAL x Integer = 10 @
+    VAL p Integer(PTR) = ADDR x @
+
+  Rules:
+    1. ADDR can only apply to declared variables or fields.
+    2. ADDR cannot apply to constants, literals, or temporary values.
+    3. The result type of ADDR is target_type(PTR).
+    4. ADDR does not transfer ownership.
+
+17.4 Dereferencing
+  Use PTR_TO to dereference a pointer.
+
+  Syntax:
+    PTR_TO(pointer)
+
+  Examples:
+    VAL v Integer = PTR_TO(p) @
+    PTR_TO(p) = 20 @
+
+  Rules:
+    1. PTR_TO is an ordinary expression and may appear on the left side of an assignment.
+    2. Dereferencing NULL is a runtime error.
+    3. Dereferencing a dangling pointer is undefined behavior.
+    4. The result type of dereferencing is the pointer's target type.
+
+17.5 Pointer Comparison
+  Rules:
+    1. Pointers can be compared with NULL: p == NULL, p != NULL.
+    2. Pointers of the same type can be compared for equality or inequality.
+    3. Direct comparison of pointers of different types is not allowed.
+    4. Pointer magnitude comparison is meaningless and is not provided.
+
+  Example:
+    IF (p != NULL)
+    BEGIN_IF
+        CALL PRINT(PTR_TO(p)) @
+    END_IF
+
+17.6 Pointers and Structs
+  Rules:
+    1. Struct pointer fields are accessed through PTR_TO.
+    2. A struct pointer can point to a struct instance.
+    3. When a struct pointer is passed as a parameter, the entire struct is not copied.
+    4. Member function calls on a struct pointer are accessed through PTR_TO.
+
+  Example:
+    STRUCT Point
+    BEGIN_STRUCT
+        VAL x Integer @
+        VAL y Integer @
+    END_STRUCT
+
+    VAL p Point(PTR) = CALL Point.new(1, 2) @
+    CALL PTR_TO(p).x = 10 @
+    VAL v Integer = CALL PTR_TO(p).x @
+
+17.7 Pointers and ARRAY
+  Rules:
+    1. The address of an array element can be taken.
+    2. ARRAY uses 1-based indexing; see Sections 5.6 and 19.
+    3. An array element pointer is valid during the lifetime of the array.
+    4. After the array is reallocated, old pointers may become invalid.
+
+  Example:
+    VAL arr Integer(ARRAY) = CALL ARRAY_NEW(3) @
+    VAL p Integer(PTR) = ADDR arr[1] @
+
+17.8 Null Pointers and Dangling Pointers
+  Rules:
+    1. NULL represents a null pointer.
+    2. Dereferencing NULL is a runtime error.
+    3. A dangling pointer points to a freed or invalidated object; dereferencing it is undefined behavior.
+    4. It is recommended to set a pointer to NULL after freeing the object.
+
+  Example:
+    p = NULL @
+
+17.9 Pointer-Related Errors
+  The following situations are treated as pointer-related errors:
+    1. Malformed pointer type.
+    2. Using PTR_TO on NULL.
+    3. Using PTR_TO on a dangling pointer.
+    4. Direct comparison of pointers of different types.
+    5. Using ADDR on constants, literals, or temporary values.
+    6. A pointer points to NO_RETURN_TYPE or Auto.
+    7. An array element pointer is out of bounds.
+
+
+
+
+18. On Memory Allocation
+
+This section defines the memory allocation and deallocation rules of CSFC. CSFC provides heap memory allocation, deallocation, and query interfaces, and specifies lifetimes and error handling.
+
+18.1 Memory Regions
+  CSFC programs use the following memory regions:
+    1. Stack: function local variables, parameters, temporary values.
+    2. Heap: allocated through ALLOC and freed through FREE.
+    3. Static area: global variables, constants, string literals.
+
+  Rules:
+    1. Stack memory is managed automatically by function calls.
+    2. Heap memory is managed explicitly by the programmer.
+    3. Static-area memory is valid for the lifetime of the program.
+
+18.2 Heap Memory Allocation
+  Use ALLOC to allocate heap memory.
+
+  Syntax:
+    ALLOC byte_count
+
+  Example:
+    VAL p Integer(PTR) = ALLOC 4 @
+
+  Rules:
+    1. The byte count must be an Integer expression and must be greater than 0.
+    2. Allocation failure returns NULL.
+    3. Allocated memory is uninitialized, and its contents are junk values.
+    4. Allocated memory is byte-aligned; the specific alignment is implementation-defined.
+    5. The result type of ALLOC is target_type(PTR), determined by context.
+    6. The behavior of allocating 0 bytes is implementation-defined; returning NULL is recommended.
+
+18.3 Typed Allocation
+  Typed allocation using ALLOC is safer.
+
+  Syntax:
+    ALLOC type_name
+
+  Examples:
+    VAL p Integer(PTR) = ALLOC Integer @
+    VAL q Point(PTR) = ALLOC Point @
+
+  Rules:
+    1. Typed allocation allocates memory according to the size of the type.
+    2. It returns a pointer of the corresponding type.
+    3. Allocated memory is uninitialized.
+    4. After typed allocation of a struct, its fields are junk values.
+
+18.4 Freeing Memory
+  Use FREE to free heap memory.
+
+  Syntax:
+    FREE pointer @
+
+  Examples:
+    FREE p @
+    p = NULL @
+
+  Rules:
+    1. FREE is an ordinary statement and must end with '@'.
+    2. FREE accepts only heap pointers.
+    3. Using FREE on NULL is safe and performs no operation.
+    4. Freeing the same pointer repeatedly is undefined behavior.
+    5. After freeing, the pointer becomes a dangling pointer; setting it to NULL is recommended.
+    6. Freeing a stack pointer or static-area pointer is undefined behavior.
+
+18.5 Reallocation
+  Use REALLOC to adjust the size of already allocated memory.
+
+  Syntax:
+    REALLOC pointer, new_byte_count
+
+  Example:
+    p = REALLOC p, 8 @
+
+  Rules:
+    1. The new byte count must be greater than 0.
+    2. It returns a new pointer; on failure it returns NULL and the original memory remains unchanged.
+    3. On success, the old pointer becomes invalid.
+    4. The portion of the new memory beyond the original size is uninitialized.
+    5. Using REALLOC on NULL is equivalent to ALLOC.
+
+18.6 Memory Queries
+  MEM_SIZE(pointer) -> Integer
+    Returns the size of the allocated block.
+  MEM_IS_NULL(pointer) -> Bool
+    Determines whether the pointer is null.
+  MEM_ZERO(pointer, byte_count) -> NO_RETURN_TYPE
+    Zeroes out the memory.
+
+  Examples:
+    VAL sz Integer = CALL MEM_SIZE(p) @
+    CALL MEM_ZERO(p, sz) @
+
+18.7 Lifetimes
+  Rules:
+    1. Heap memory begins when ALLOC succeeds and ends at FREE.
+    2. Access after freeing is undefined behavior.
+    3. After a function returns, the addresses of local variables become invalid, and a pointer to a local variable cannot be returned.
+    4. Global variables and static-area memory are valid during program execution.
+    5. String literals are valid during program execution.
+
+  Example:
+    $ error: returning the address of a local variable $
+    FUNCTION Integer(PTR) bad ARG(NO_ARGS)
+    BEGIN_FUNCTION
+        VAL x Integer = 1 @
+        RETURN ADDR x @
+    END_FUNCTION
+
+18.8 Memory and ARRAY
+  Rules:
+    1. ARRAY uses 1-based indexing; see Sections 5.6 and 19.
+    2. Array elements can be allocated on the heap.
+    3. After the array is reallocated, old element pointers may become invalid.
+    4. Array index out of bounds is treated as a runtime error.
+
+  Example:
+    VAL arr Integer(ARRAY) = CALL ARRAY_NEW(10) @
+    VAL p Integer(PTR) = ADDR arr[1] @
+
+18.9 Memory Allocation-Related Errors
+  The following situations are treated as memory allocation-related errors:
+    1. The ALLOC byte count is 0 or negative.
+    2. Allocation failure is not checked for NULL.
+    3. FREE is used on a non-heap pointer.
+    4. The same pointer is freed repeatedly.
+    5. Memory is accessed after being freed.
+    6. The new size in REALLOC is 0 or negative.
+    7. Returning the address of a local variable.
+    8. Array index out of bounds.
+
+
+
+
+
+19. On Other Matters
+
+This section collects content not covered in dedicated sections earlier, including the ARRAY keyword, Size_t, Int<...>, encoding and Unicode details, a summary table of undefined behavior, and compatibility notes.
+
+19.1 ARRAY Keyword
+  ARRAY is an array type constructor, not a standalone type.
+
+  Usage:
+    type_name(ARRAY)
+
+  Examples:
+    Integer(ARRAY)
+    Str(ARRAY)
+    String(ARRAY)
+    Point(ARRAY)
+
+  Rules:
+    1. ARRAY uses 1-based indexing: the first element's index is 1, and the last is length.
+    2. An index of 0, a negative index, or an index greater than length is treated as out of bounds.
+    3. Array index out of bounds is treated as a runtime error.
+    4. Array element types must be consistent.
+    5. Array-related functions are given in Section 9.9.
+    6. Arrays can be used as function parameters and return values.
+    7. Arrays can be used as struct fields.
+
+19.2 Size_t
+  Size_t is the unsigned size type, used to represent lengths, indices, and byte counts.
+
+  Rules:
+    1. The range of Size_t is [0, SIZE_MAX].
+    2. SIZE_MAX is given in Section 6.5.
+    3. Size_t cannot represent negative numbers.
+    4. Conversion between Size_t and Integer must be explicit.
+    5. Size_t is commonly used for ARRAY lengths and memory sizes.
+
+  Example:
+    VAL n Size_t = 10 @
+    VAL arr Integer(ARRAY) = CALL ARRAY_NEW(n) @
+
+19.3 Int<Max, Min>
+  Int<Max, Min> is an integer type with range constraints.
+
+  Syntax:
+    Int<Max = maximum_value, Min = minimum_value>
+
+  Examples:
+    Int<Max = INT32_MAX, Min = -INT32_MAX - 1>
+    Int<Max = INT256_MAX, Min = 0>
+
+  Rules:
+    1. Max and Min must be compile-time constants.
+    2. Min must be less than or equal to Max.
+    3. Assignment out of range is treated as a runtime error or compile error, as defined by the implementation.
+    4. Conversion between Int<...> and Integer must be explicit.
+    5. The underlying representation of Int<...> is implementation-defined.
+
+19.4 Encoding and Unicode
+  Rules:
+    1. Source files are UTF-8 by default; see 1.1.
+    2. String is UTF8 by default; see 5.3.
+    3. UTF8 / UTF16 / UTF32 / ASCII_Str are text types with explicit encodings; see 5.4.
+    4. When --unicode is enabled, Unicode letters may be used in identifiers; see 1.5.
+    5. UNICODE_MAX is 0x10FFFF; see Section 6.8.
+    6. Encoding conversion uses the member functions toUTF8 / toUTF16 / toUTF32 / toASCII / toEncoding.
+    7. Invalid encoding sequences are treated as errors during decoding, as defined by the implementation.
+
+19.5 Program Entry Supplement
+  Rules:
+    1. An executable program must have MAIN; see 3.10.
+    2. MAIN returns Integer, which serves as the process exit code.
+    3. Library modules do not require MAIN.
+    4. A module can have only one MAIN.
+    5. MAIN is invoked by the runtime and does not need to be explicitly CALLed by the user.
+
+19.6 Summary Table of Undefined Behavior
+  The following behaviors are undefined behavior, and programs should not rely on their results:
+    1. Reading the junk value of an uninitialized variable; see 2.9.
+    2. Integer overflow; see 7.3.
+    3. Shifting beyond the bit width; see 7.5.
+    4. Dereferencing NULL or a dangling pointer; see 17.8.
+    5. Freeing a non-heap pointer or freeing repeatedly; see 18.4.
+    6. Accessing memory after freeing it; see 18.7.
+    7. Returning the address of a local variable; see 18.7.
+    8. Array index out of bounds; see 19.1.
+    9. Relying on undefined behavior for optimization or decision-making.
+
+19.7 Implementation-Defined Behavior
+  The following behaviors are implementation-defined, and the documentation must specify them:
+    1. The width and precision of Integer and Decimal.
+    2. The specific values of SIZE_MAX, TEXT_MAX, and STR_MAX.
+    3. The specific result of integer overflow.
+    4. The return value of allocating 0 bytes.
+    5. Alignment rules.
+    6. How encoding conversion failure is handled.
+    7. How file open failure is handled.
+
+19.8 Compatibility Notes
+  Rules:
+    1. CSFC does not guarantee source-level compatibility with C/C++.
+    2. CSFC does not guarantee binary compatibility with any other language.
+    3. Standard library function naming and semantics are governed by this manual.
+    4. Implementations may extend the standard library but must not change the semantics specified in this manual.
+    5. Implementations may add compilation options but must not change the semantics of existing options.
+
+19.9 Other Related Errors
+  The following situations are treated as other related errors:
+    1. ARRAY index out of bounds.
+    2. Assigning a negative value to Size_t.
+    3. Assigning an out-of-range value to Int<...>.
+    4. Invalid encoding sequences.
+    5. Generating an executable program while missing MAIN.
+    6. Relying on undefined behavior.
+
+
+
+
+20. Author
+20.1 Author
+  Name: 小胡爱编程 (Xiao Hu Ai Bian Cheng)
+  Role: CSFC language designer, manual author, implementation maintainer
+  Bilibili username: 小胡爱编程
+  Bilibili homepage: https://space.bilibili.com/3706963179342200
+
+20.2 AI Assistance Statement
+  This project was completed with AI assistance.
+  AI participated in design discussions, syntax review, manual organization, and example checking.
+  Final design decisions and responsibility for the content rest with the author.
+
+20.3 Project Information
+  Language name: CleanScriptForCoding
+  Abbreviation: CSFC
+
+  Document version: v0.1
+  Document status: Final
+  First release: 2026.11.27
+
+
+
+
+
+
+21. Appendix
+
+This appendix summarizes the constants, member functions, standard library functions, keywords, syntax quick reference, error codes, terminology, examples, and language comparisons in the CSFC manual.
+
+Appendix A. Master List of Constants
+  Integer maximum constants
+    INT8_MAX    127
+    INT16_MAX   32767
+    INT32_MAX   2147483647
+    INT64_MAX   9223372036854775807
+    INT128_MAX  2^127 - 1
+    INT256_MAX  2^255 - 1
+    INT512_MAX  2^511 - 1
+
+  Integer minimum constants
+    INT8_MIN    -128
+    INT16_MIN   -32768
+    INT32_MIN   -2147483648
+    INT64_MIN   -9223372036854775808
+    INT128_MIN  -2^127
+    INT256_MIN  -2^255
+    INT512_MIN  -2^511
+
+  Unsigned integer maximum constants
+    UINT8_MAX    255
+    UINT16_MAX   65535
+    UINT32_MAX   4294967295
+    UINT64_MAX   18446744073709551615
+    UINT128_MAX  2^128 - 1
+    UINT256_MAX  2^256 - 1
+    UINT512_MAX  2^512 - 1
+
+  Text and size constants
+    TEXT_MAX     maximum text length
+    STR_MAX      maximum string length
+    SIZE_MAX     maximum value of the unsigned size type
+    SSIZE_MAX    maximum value of the signed size type
+    PTRDIFF_MAX  maximum pointer difference
+    PTRDIFF_MIN  minimum pointer difference
+
+  Floating-point constants
+    FLT_MAX       maximum single-precision floating-point number
+    FLT_MIN       smallest positive normalized single-precision floating-point number
+    DBL_MAX       maximum double-precision floating-point number
+    DBL_MIN       smallest positive normalized double-precision floating-point number
+    LDBL_MAX      maximum long double-precision floating-point number
+    LDBL_MIN      smallest positive normalized long double-precision floating-point number
+    FLT_EPSILON   single-precision machine epsilon
+    DBL_EPSILON   double-precision machine epsilon
+    INFINITY      infinity
+    NAN           not a number
+
+  Mathematical constants
+    PI       pi π ≈ 3.141592653589793
+    E        Euler's number e ≈ 2.718281828459045
+    TAU      2π ≈ 6.283185307179586
+    PHI      golden ratio φ ≈ 1.618033988749895
+    SQRT2    √2 ≈ 1.4142135623730951
+    SQRT3    √3 ≈ 1.7320508075688772
+    LN2      ln 2 ≈ 0.6931471805599453
+    LN10     ln 10 ≈ 2.302585092994046
+    LOG2E    log2 e ≈ 1.4426950408889634
+    LOG10E   log10 e ≈ 0.4342944819032518
+
+  Character and encoding constants
+    CHAR_MAX              maximum value of the character type
+    CHAR_MIN              minimum value of the character type
+    UCHAR_MAX             maximum value of the unsigned character type
+    ASCII_MAX             127
+    ASCII_MIN             0
+    UTF8_MAX_BYTES        maximum number of bytes for a single UTF-8 character, usually 4
+    UTF16_MAX_CODE_UNITS  maximum number of code units for a single UTF-16 character, usually 2
+    UNICODE_MAX           maximum Unicode code point, 0x10FFFF
+
+Appendix B. Master List of Type Member Functions
+  String
+    length(), isEmpty(), charAt(index), substring(start, end),
+    concat(other), equals(other), compare(other), indexOf(sub),
+    contains(sub), startsWith(prefix), endsWith(suffix),
+    replace(old, new), split(sep), trim(), toUpperCase(),
+    toLowerCase(), toCharArray(), toBytes(encoding)
+
+  Character
+    codePoint(), isLetter(), isDigit(), isWhitespace(),
+    isUpperCase(), isLowerCase(), toUpperCase(), toLowerCase(),
+    toString()
+
+  Char
+    Inherits all member functions of Character
+
+  UTF8
+    byteLength(), charLength(), isValid(), decode(), encode(str),
+    sliceBytes(start, end), toUTF16(), toUTF32(), toASCII()
+
+  UTF16
+    byteLength(), codeUnitLength(), charLength(), isValid(),
+    decode(), encode(str), toUTF8(), toUTF32(), handleSurrogate()
+
+  UTF32
+    byteLength(), codePointLength(), charLength(), isValid(),
+    decode(), encode(str), toUTF8(), toUTF16(), codePointAt(index)
+
+  ASCII_Str
+    length(), isEmpty(), isValid(), charAt(index),
+    substring(start, end), toBytes(), fromBytes(bytes),
+    toUTF8(), toUpperCase(), toLowerCase(), compare(other)
+
+  Text<Max, Min>
+    length(), maxLength(), minLength(), isEmpty(), isValidLength(),
+    append(text), concat(other), substring(start, end),
+    truncate(maxLen), padEnd(len, ch), padStart(len, ch), toStr()
+
+  Str<Max, Min>
+    length(), maxLength(), minLength(), isEmpty(), isValidLength(),
+    charAt(index), substring(start, end), append(str), concat(other),
+    truncate(maxLen), replace(old, new), split(sep), trim(), toString()
+
+  String<Encoding>
+    encoding(), byteLength(), charLength(), isValid(), decode(),
+    encode(str), toEncoding(targetEncoding), toUTF8(), toUTF16(),
+    toUTF32(), toASCII()
+
+  Text<Encoding, Max>
+    encoding(), maxLength(), length(), byteLength(), isEmpty(),
+    isValidLength(), isValidEncoding(), append(text), concat(other),
+    truncate(maxLen), truncateBytes(maxBytes),
+    toEncoding(targetEncoding), toStr(), validate()
+
+  Regex
+    pattern(), test(text), match(text), matchAll(text),
+    replace(text, replacement), replaceAll(text, replacement),
+    split(text), groups(), flags(), isValid(), compile()
+
+  FormatString
+    format(args), placeholders(), placeholderCount(),
+    validateArgs(args), escape(), unescape(), toString(), toRegex()
+
+Appendix C. Master List of Standard Library Functions
+  Input and output
+    INPUT(PROMPT), PRINT(STR, END, BEGIN, STEP), PRINTLN(STR),
+    EPRINT(STR)
+
+  Strings
+    CONCAT, LENGTH, SUBSTR, INDEXOF, CONTAINS, STARTSWITH,
+    ENDSWITH, REPLACE, SPLIT, TRIM, UPPER, LOWER, TO_CHAR_ARRAY
+
+  Mathematics
+    ABS, SQRT, POW, ROUND, FLOOR, CEIL, TRUNC, MIN, MAX, CLAMP,
+    GCD, LCM, PERM, COMB, FACTORIAL, DMOD
+
+  Regular expressions
+    MATCH, FIND, FINDALL, REPLACE_REGEX, SPLIT_REGEX,
+    COMPILE_REGEX
+
+  Formatting
+    FORMAT, FORMAT_STRING
+
+  Type conversion
+    TO_INTEGER, TO_DECIMAL, TO_STRING, TO_BOOL, CAST
+
+  System and time
+    NOW, TIME, SLEEP, EXIT, GETENV, SETENV
+
+  Random numbers
+    RANDOM, RANDINT, SEED
+
+  Arrays
+    ARRAY_NEW, ARRAY_LENGTH, ARRAY_GET, ARRAY_SET, ARRAY_PUSH,
+    ARRAY_POP, ARRAY_INSERT, ARRAY_REMOVE, ARRAY_SLICE
+
+  Files
+    FILE.open, FILE.close, FILE.read, FILE.readAll,
+    FILE.readLine, FILE.readByte, FILE.eof, FILE.write,
+    FILE.writeLine, FILE.flush, FILE.seek, FILE.tell,
+    FILE.size, FILE.exists, FILE.remove, FILE.rename,
+    FILE.copy, FILE.isFile, FILE.isDir, FILE.error, FILE.errno
+
+  Memory
+    ALLOC, FREE, REALLOC, MEM_SIZE, MEM_IS_NULL, MEM_ZERO
+
+Appendix D. Master List of Keywords
+  VAL
+  FUNCTION
+  BEGIN_FUNCTION
+  END_FUNCTION
+  RETURN
+  CALL
+  ARG
+  NO_ARGS
+  NO_RETURN_TYPE
+  Auto
+  MAIN
+  ARRAY
+  TRUE
+  FALSE
+  NULL
+  IF
+  ELSE
+  ELIF
+  BEGIN_IF
+  BEGIN_ELSE
+  BEGIN_ELIF
+  END_ELSE
+  END_IF
+  WHILE
+  BEGIN_WHILE
+  END_WHILE
+  FOR
+  BEGIN_FOR
+  END_FOR
+  BREAK
+  CONTINUE
+  STRUCT
+  BEGIN_STRUCT
+  END_STRUCT
+  IMPORT
+  TRY
+  BEGIN_TRY
+  CATCH
+  BEGIN_CATCH
+  END_CATCH
+  FINALLY
+  BEGIN_FINALLY
+  END_FINALLY
+  END_TRY
+  THROW
+  _TRY_
+  _CATCH_
+  BEGIN__TRY_
+  END__TRY_
+  BEGIN__CATCH_
+  END__CATCH_
+  OPERATOR
+  PTR_TO
+  ALLOC
+  FREE
+  REALLOC
+
+Appendix E. Quick Syntax Reference
+  Variables
+    VAL variable_name type @
+    VAL variable_name type = initial_value @
+    variable_name = value @
+
+  Functions
+    FUNCTION return_type function_name ARG(parameter_list)
+    BEGIN_FUNCTION
+        function_body
+    END_FUNCTION
+
+    CALL function_name(argument_list) @
+    (CALL function_name(argument_list))
+    FUNCTION_ alias = original_function_name @
+
+  Conditionals
+    IF (condition)
+    BEGIN_IF
+        statement_block
+    ELSE
+    BEGIN_ELSE
+        statement_block
+    END_ELSE
+    END_IF
+
+  Loops
+    WHILE (condition)
+    BEGIN_WHILE
+        statement_block
+    END_WHILE
+
+    FOR (count)
+    BEGIN_FOR
+        statement_block
+    END_FOR
+
+    FOR (condition)
+    BEGIN_FOR
+        statement_block
+    END_FOR
+
+    FOR (initialization ? condition ? update)
+    BEGIN_FOR
+        statement_block
+    END_FOR
+
+  Structs
+    STRUCT struct_name
+    BEGIN_STRUCT
+        VAL field_name type @
+    END_STRUCT
+
+  Module imports
+    IMPORT path.csfc @
+
+  Exceptions
+    TRY
+    BEGIN_TRY
+        statement_block
+    CATCH (exception_type variable_name)
+    BEGIN_CATCH
+        handler_statement_block
+    END_CATCH
+    END_TRY
+
+  _TRY_-_CATCH_
+    _TRY_
+    BEGIN__TRY_
+        statement_block
+    _CATCH_ (error_type variable_name)
+    BEGIN__CATCH_
+        handler_statement_block
+    END__CATCH_
+    END__TRY_
+
+  Pointers
+    type_name(PTR)
+    ADDR variable_name
+    PTR_TO(pointer)
+    FREE pointer @
+
+  Arrays
+    type_name(ARRAY)
+    1-based indexing
+OPERATOR
+OPERATOR suffix ARG(parameter_list) = function_name @
+Appendix F. Error Codes and Diagnostic Messages
+  Diagnostic format
+    filename:line:column: level: message
+
+  Levels
+    error    error, compilation fails
+    warning  warning, does not prevent compilation
+    note     informational message
+
+  Common error categories
+    Lexical errors
+    Syntax errors
+    Type errors
+    Scope errors
+    Constant errors
+    Operation errors
+    File operation errors
+    Standard library errors
+    Conditional statement errors
+    Loop errors
+    Compilation errors
+    Module import errors
+    Exception capture errors
+    User code prohibition errors
+    Struct errors
+    Pointer errors
+    Memory allocation errors
+
+  Compilation option related
+    Under --werror, all warnings are treated as errors
+    --nowarning only controls whether warnings are output; it does not change warning production or handling
+
+Appendix G. Glossary
+  token          lexical unit
+  identifier     name of a variable, function, struct, etc.
+  keyword        reserved word of the language
+  literal        value written directly in source code
+  scope          range in which a name is visible
+  shadowing      an inner name with the same name covering an outer name
+  junk value     indeterminate value of an uninitialized variable
+  undefined behavior      behavior whose result is not specified by the language
+  implementation-defined behavior  behavior determined by the specific implementation and required to be documented
+  1-based indexing  indices start at 1
+  encoding       mapping between characters and bytes
+  code point     character number in Unicode
+  grapheme       a character as perceived by the user
+  exception      runtime error object
+  compile error  error detected during the compilation stage
+
+Appendix H. Collection of Example Programs
+  Hello World
+    FUNCTION Integer MAIN(NO_ARGS)
+    BEGIN_FUNCTION
+        CALL PRINT("hello world") @
+        RETURN 0 @
+    END_FUNCTION
+
+  Factorial
+    FUNCTION Integer FACT ARG(Integer n)
+    BEGIN_FUNCTION
+        IF (n <= 1)
+        BEGIN_IF
+            RETURN 1 @
+        END_IF
+        RETURN n * (CALL FACT(n - 1)) @
+    END_FUNCTION
+
+  Fibonacci
+    FUNCTION Integer FIB ARG(Integer n)
+    BEGIN_FUNCTION
+        IF (n <= 1)
+        BEGIN_IF
+            RETURN n @
+        END_IF
+        RETURN (CALL FIB(n - 1)) + (CALL FIB(n - 2)) @
+    END_FUNCTION
+
+  Array Sum
+    FUNCTION Integer SUM ARG(Integer(ARRAY) arr, Integer n)
+    BEGIN_FUNCTION
+        VAL total Integer = 0 @
+        FOR (VAL i Integer = 1 ? i <= n ? i = i + 1)
+        BEGIN_FOR
+            total = total + (CALL ARRAY_GET(arr, i)) @
+        END_FOR
+        RETURN total @
+    END_FUNCTION
+
+  File Reading
+    VAL f FILE = CALL FILE.open("data.txt", "r") @
+    IF (f != NULL)
+    BEGIN_IF
+        VAL content String = CALL f.readAll() @
+        CALL PRINT(content) @
+        CALL f.close() @
+    END_IF
+
+Appendix I. Comparison with Other Languages
+  Variable declaration
+    CSFC:  VAL x Integer = 0 @
+    C:     int x = 0;
+    Python: x = 0
+    Rust:  let x: i32 = 0;
+
+  Function definition
+    CSFC:  FUNCTION Integer add ARG(Integer a, Integer b)
+           BEGIN_FUNCTION
+               RETURN a + b @
+           END_FUNCTION
+    C:     int add(int a, int b) { return a + b; }
+    Python: def add(a, b): return a + b
+    Rust:  fn add(a: i32, b: i32) -> i32 { a + b }
+
+  Conditionals
+    CSFC:  IF (x > 0) BEGIN_IF ... END_IF
+    C:     if (x > 0) { ... }
+    Python: if x > 0: ...
+    Rust:  if x > 0 { ... }
+
+  Loops
+    CSFC:  FOR (VAL i Integer = 0 ? i < 10 ? i = i + 1) BEGIN_FOR ... END_FOR
+    C:     for (int i = 0; i < 10; i++) { ... }
+    Python: for i in range(10): ...
+    Rust:  for i in 0..10 { ... }
+
+  Statement termination
+    CSFC uses '@' to end ordinary statements.
+    C / Rust use ';'.
+    Python uses line breaks.
+
+
+
+
+
+
+
+
+Note: This project is for entertainment purposes only. Please do not criticize harshly.

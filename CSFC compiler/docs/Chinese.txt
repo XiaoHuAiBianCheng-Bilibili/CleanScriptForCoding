@@ -1,0 +1,3442 @@
+0. 目录
+	1. 关于词法约定(第32行)
+	2. 关于变量(第261行)
+	3. 关于函数(第389行)
+	4. 关于注释(第595行)
+	5. 关于类型(第690行)
+	6. 关于常量(第825行)
+	7. 关于运算(第940行)
+	8. 关于文件操作(第1165行)
+	9. 关于其他标准库函数(第1310行)
+	10. 关于条件语句(第1505行)
+	11. 关于循环(第1680行)
+	12. 关于编译(第1895行)
+	13. 关于模块导入(第2026行)
+	14. 关于异常 (第2146行)
+	15. 关于用户代码禁止(第2281行)
+	16. 关于结构体(第2570行)
+	17. 关于指针(第2570行)
+	18. 关于内存分配(第2705行)
+	19. 关于其他(第2840行)
+	20. 关于作者(第2955行)
+	21. 附录(第2980行)
+	  A. 常量总表
+	  B. 类型成员函数总表
+	  C. 标准库函数总表
+	  D. 关键字总表
+	  E. 语法速查
+	  F. 错误码与诊断信息
+	  G. 术语表
+	  H. 示例程序集
+	  I. 与其他语言对照
+1. 关于词法约定
+
+本节定义 CSFC（CleanScriptForCoding）源文件在词法层面的规则：字符集、空白、语句结束符、注释、标识符、关键字、字面量。后续章节的语法都建立在本节之上。
+
+1.1 源文件与字符集
+  CSFC 源文件是 Unicode 文本。
+  默认按 UTF-8 读取。
+  源文件中的换行可以是 LF（\n）、CRLF（\r\n）或 CR（\r），统一视为一个换行。
+
+1.2 语句结束符 '@'
+  '@' 是 CSFC 的语句结束符。
+
+  规则：
+    1. 除块结构关键字外，每条普通语句必须以 '@' 结尾。
+    2. 块结构关键字本身不跟 '@'，包括：
+       FUNCTION 头、BEGIN_FUNCTION、END_FUNCTION、
+       BEGIN_IF、END_IF、BEGIN_WHILE、END_WHILE、
+       BEGIN_FOR、END_FOR、BEGIN_STRUCT、END_STRUCT 等。
+    3. 单独一个 '@' 表示空语句，不执行任何操作。
+    4. '@' 不能出现在标识符、关键字、字面量内部。
+
+  示例：
+    VAL x Integer = 0 @
+    x = 1 @
+    CALL PRINT("hello") @
+
+1.3 空白与缩进
+  空白字符包括：空格、制表符、换行。
+  空白用于分隔 token，本身不产生 token。
+
+  换行只是空白，不结束语句；语句只由 '@' 结束。
+
+  缩进影响语法：
+    1. 缩进用于表示块结构内部的层级。
+    2. 同一块内的语句必须使用一致的缩进单位。
+    3. 缩进单位在源文件内必须统一：要么全用空格，要么全用制表符。
+    4. 缩进不一致视为词法/语法错误。
+    5. 块结构关键字（BEGIN_IF / END_IF 等）也参与缩进层级。
+
+  说明：
+    CSFC 同时使用 BEGIN_* / END_* 块标记和缩进层级。
+    块标记决定块的范围，缩进用于可读性和一致性检查；
+    两者不一致时报错。
+
+1.4 注释 '$...$'
+  注释以 '$' 开始，以 '$' 结束。
+
+  规则：
+    1. 注释可以出现在语句之前、语句之后或单独成行。
+    2. 注释可以把一个语句从中间断开。
+    3. 注释可以跨行。
+    4. 注释在词法分析阶段等价于一个空格，不产生任何 token。
+    5. 双引号字符串内部的 '$' 不开始注释。
+    6. 注释不影响语法结构；解析器看到的 token 序列与去掉注释后相同，
+       但 token 之间至少保留一个空白边界。
+    7. 不支持嵌套注释：注释到第一个闭合 '$' 结束。
+    8. 未闭合的 '$' 视为词法错误。
+
+  示例：
+    VAL x $ 这里是注释 $ Integer = 0 @
+    CALL PRINT($ 输出内容 $ "hello") @
+    $ 单独成行的注释 $
+
+  不合法示例：
+    $ 未闭合的注释
+    VAL xy$注释$z Integer = 0 @   $ 不合法：注释把标识符拆开，不能拼接成 xyz $
+
+1.5 标识符
+  标识符用于变量名、函数名、结构体名等。
+
+  基本规则：
+    1. 标识符区分大小写。
+    2. 标识符不能以数字开头。
+    3. 标识符只能由数字、字母、下划线组成。
+    4. 标识符允许以下划线 '_' 开头。
+    5. 默认只允许 ASCII 字母；是否允许 Unicode 字母由编译选项 --unicode 决定。
+    6. --unicode 开启后，Unicode 字母可用于函数名、变量名、结构体名等标识符。
+    7. 关键字不能用作标识符。
+
+  示例：
+    合法：x、_tmp、count2、myVar、MAX_SIZE
+    不合法：2x、my-var、if（关键字）
+
+1.6 关键字
+  关键字全大写。
+  类型名首字母大写，不属于全大写关键字。
+  关键字区分大小写。
+  关键字不能用作标识符。
+
+  第 1 节已确定的关键字：
+    VAL
+    FUNCTION
+    BEGIN_FUNCTION
+    END_FUNCTION
+    RETURN
+    CALL
+    ARG
+    NO_ARGS
+    NO_RETURN_TYPE
+    Auto
+    MAIN
+    ARRAY
+    TRUE
+    FALSE
+    NULL
+    BEGIN_IF
+    END_IF
+    BEGIN_WHILE
+    END_WHILE
+    BEGIN_FOR
+    END_FOR
+    BEGIN_STRUCT
+    END_STRUCT
+    OPERATOR
+
+  说明：
+    Auto 是返回类型推导关键字，保留首字母大写写法。
+    MAIN 是主函数名关键字。
+    OPERATOR 用于自定义运算符后缀。定义：OPERATOR 后缀 ARG(参数列表) = 函数名 @
+    其余控制流、模块、内存相关关键字在第 10、11、13、16、17、18 节补充，附录 D 汇总。
+
+1.7 字符串字面量
+  字符串使用双引号 ""。
+  字符也使用双引号 ""，不使用单引号。
+
+  转义规则同 C++，但去掉为兼容老式键盘保留的转义。
+
+  支持的转义：
+    \"    双引号
+    \\    反斜杠
+    \n    换行
+    \t    制表符
+    \r    回车
+    \0    空字符
+    \a    响铃
+    \b    退格
+    \f    换页
+    \v    垂直制表
+    \xHH  十六进制字节
+    \ooo  八进制字节
+
+  不支持：
+    \?、\'、\e 等为兼容老式键盘保留的转义。
+    三引号多行字符串。
+    单引号字符串。
+
+  字符串内部的 '$' 不开始注释。
+  未闭合的双引号视为词法错误。
+
+  示例：
+    "hello"
+    "line1\nline2"
+    "quote: \""
+    "$ 不是注释 $"
+
+1.8 字符字面量
+  字符也使用双引号 ""，与字符串使用同一套引号。
+
+  字符类型 Character / Char 的字面量写法：
+    "a"
+    "\n"
+    "\\"
+
+  规则：
+    1. 字符字面量本质是长度为 1 的字符串，由上下文决定是否按 Character 处理。
+    2. 转义规则同字符串。
+    3. 字符字面量内部 '$' 不开始注释。
+
+  说明：
+    因为全部使用双引号，CSFC 不区分“单引号字符”和“双引号字符串”，
+    由类型上下文决定。
+
+1.9 数字字面量
+  整数：
+    十进制：123、0、-45（负号是运算符，不是字面量的一部分）
+    十六进制：0xFF、0x1A2B
+    二进制：0b1010
+    不支持八进制前缀 0o。
+
+  小数：
+    支持小数点：3.14、0.5
+    支持科学计数法：1.2e3、1.2E3、1e-5
+    不支持 '_' 分隔。
+    不支持类型后缀；后缀由 OPERATOR 关键字定义的运算符决定。OPERATOR 后缀 ARG(参数列表) = 函数名 @
+
+  规则：
+    1. 数字字面量不包含正负号，正负号属于一元运算符。
+    2. 不支持 '_' 分隔数字。
+    3. 十六进制使用 0x 前缀，二进制使用 0b 前缀。
+    4. 小数必须包含小数点或指数部分。
+    5. 非法数字字面量视为词法错误。
+
+  示例：
+    0
+    123
+    0xFF
+    0b1010
+    3.14
+    1.2e3
+    1e-5
+
+  不合法示例：
+    1_000      $ 不支持 _ 分隔 $
+    0o77       $ 不支持八进制前缀 $
+    .5         $ 必须有整数部分，写作 0.5 $
+    1.         $ 小数点后必须有数字 $
+
+1.10 布尔与空值字面量
+  TRUE   布尔真
+  FALSE  布尔假
+  NULL   空值
+
+  规则：
+    1. TRUE / FALSE / NULL 全大写。
+    2. 它们是关键字，不能用作标识符。
+    3. 不使用 NIL 作为空值同义词。
+
+1.11 词法错误
+  以下情况视为词法错误：
+    1. 未闭合的 '$' 注释。
+    2. 未闭合的双引号字符串。
+    3. 非法转义序列。
+    4. 非法数字字面量。
+    5. 非法字符（不属于任何 token 的字符）。
+    6. 缩进单位混用空格和制表符。
+
+
+
+
+2. 关于变量
+
+本节定义 CSFC 中变量的声明、初始化、赋值、作用域与类型规则。变量是具名存储单元，其类型在声明时确定。
+
+2.1 变量声明
+  使用关键字 VAL 声明变量。
+
+  语法：
+    VAL 变量名 类型 @
+    VAL 变量名 类型 = 初始值 @
+
+  说明：
+    1. 第一种形式只声明，不初始化。
+    2. 第二种形式声明并初始化。
+    3. 变量名规则见 1.5。
+    4. 类型必须是第 5 节定义的类型，或用户定义的结构体类型。
+    5. 声明语句必须以 '@' 结尾。
+    6. 同一作用域内不允许重复声明同名变量。
+    7. 未初始化的变量在读取前必须赋值；若未赋值就读取，得到 junk value。
+       junk value 的具体内容由实现决定，程序不应依赖其值。
+       读取 junk value 不一定是编译错误，但属于不推荐行为。
+
+  示例：
+    VAL x Integer @
+    VAL y Integer = 0 @
+    VAL name String = "CSFC" @
+    VAL flag Bool = TRUE @
+
+2.2 变量初始化
+  初始化在声明时发生，使用 '='。
+
+  规则：
+    1. 初始化值的类型必须与变量类型一致，或可隐式转换。
+    2. 是否允许隐式转换由第 5 节类型规则决定。
+    3. 初始化表达式在变量进入作用域时求值一次。
+    4. 初始化不能引用尚未声明的变量。
+    5. 一行只允许一个变量声明，不允许在同一语句中声明多个变量。
+
+  示例：
+    VAL a Integer = 1 @
+    VAL b Integer = a + 1 @
+
+2.3 变量赋值
+  使用 '=' 对已声明变量赋值。
+
+  语法：
+    变量名 = 值 @
+
+  规则：
+    1. 变量必须先声明后赋值。
+    2. 赋值值的类型必须与变量类型一致，或可隐式转换。
+    3. 赋值语句必须以 '@' 结尾。
+    4. CSFC 中赋值是语句，不产生值。
+    5. 不允许链式赋值 a = b = 1。
+    6. 常量、字面量、函数名不能作为赋值目标。
+
+  示例：
+    VAL x Integer = 0 @
+    x = 1 @
+    x = x + 1 @
+
+2.4 变量作用域
+  变量作用域由声明位置决定。
+
+  规则：
+    1. 变量从声明处开始生效，到所在块结束为止。
+    2. 块由 BEGIN_* / END_* 或函数体界定。
+    3. 内层块可以声明与外层同名的变量，内层遮蔽外层。
+    4. 内层块结束后，外层同名变量重新可见。
+    5. 函数参数属于函数体作用域。
+    6. 全局变量在模块顶层声明，作用域为整个模块，导入规则见第 13 节。
+       全局变量允许存在。
+       全局变量在模块加载时初始化；未显式初始化的全局变量同样可能得到 junk value。
+
+  示例：
+    VAL x Integer = 1 @
+    BEGIN_IF TRUE
+        VAL x Integer = 2 @   $ 内层 x 遮蔽外层 x $
+        CALL PRINT(x) @        $ 输出 2 $
+    END_IF
+    CALL PRINT(x) @            $ 输出 1 $
+
+2.5 变量与类型
+  变量类型在声明时确定，之后不能改变。
+
+  规则：
+    1. CSFC 是静态类型语言，变量类型不可变。
+    2. 不允许把 Integer 变量赋值为 String。
+    3. 类型转换必须显式使用转换函数或转换语法，见第 5、7 节。
+    4. 未显式初始化的变量不自动初始化为类型默认值；其值为 junk value。
+
+2.6 变量命名
+  变量命名规则同 1.5 标识符规则。
+
+  补充建议：
+    1. 变量名建议使用小写开头或下划线开头。
+    2. 常量名建议全大写，但常量定义不在本节，见第 6 节。
+    3. 变量名不能与关键字相同。
+    4. 变量名不能与同作用域内已声明的变量重名。
+
+2.7 变量声明与语句结束符
+  变量声明是普通语句，必须以 '@' 结尾。
+
+  正确：
+    VAL x Integer = 0 @
+
+  错误：
+    VAL x Integer = 0
+
+2.8 变量相关错误
+  以下情况视为变量相关错误：
+    1. 使用未声明的变量。
+    2. 同一作用域重复声明同名变量。
+    3. 赋值类型不匹配且不允许隐式转换。
+    4. 对常量或字面量赋值。
+    5. 变量声明缺少 '@'。
+    6. 在非声明位置使用 VAL。
+
+2.9 junk value
+  1. junk value 指未初始化变量在被读取时得到的值。
+  2. junk value 的值不确定，可能是任意位模式，程序不应依赖。
+  3. 读取 junk value 不保证报错；是否警告由实现决定。
+  4. 建议实现提供编译警告，提示读取未初始化变量
+
+
+
+
+
+3. 关于函数
+
+本节定义 CSFC 中函数的声明、参数、返回、调用、别名与主函数规则。
+
+3.1 函数声明
+  使用关键字 FUNCTION 声明函数。
+
+  基本语法：
+    FUNCTION 返回类型 函数名 ARG(参数列表)
+    BEGIN_FUNCTION
+        函数体
+    END_FUNCTION
+
+  说明：
+    1. FUNCTION 头不跟 '@'。
+    2. BEGIN_FUNCTION 与 END_FUNCTION 不跟 '@'。
+    3. 函数体中的普通语句必须以 '@' 结尾。
+    4. 函数名规则见 1.5 标识符规则。
+    5. 返回类型必须是第 5 节定义的类型，或 NO_RETURN_TYPE，或 Auto。
+    6. 函数声明必须完整包含 BEGIN_FUNCTION 与 END_FUNCTION。
+
+3.2 参数列表
+  参数列表写在 ARG(...) 中。
+
+  语法：
+    ARG(类型 参数名, 类型 参数名, ...)
+
+  无参数：
+    ARG(NO_ARGS)
+
+  规则：
+    1. 每个参数由“类型 + 参数名”组成。
+    2. 参数名规则同变量名，见 1.5。
+    3. 参数之间用逗号分隔。
+    4. 无参数时必须写 ARG(NO_ARGS)，不能写空括号。
+    5. 参数属于函数体作用域，见 2.4。
+    6. 支持默认参数，语法为：
+         类型 参数名 = 默认值
+       默认参数必须放在参数列表末尾，且默认值必须是编译期常量。
+    7. 支持可变参数，语法为：
+         类型 参数名...
+       可变参数必须是参数列表最后一个参数。
+    8. 可变参数在函数体内按数组处理，类型为 ARRAY。
+    9. 默认参数与可变参数不能同时出现在同一个参数位置上。
+
+  示例：
+    ARG(Integer a, Integer b)
+    ARG(Str name, Integer times = 1)
+    ARG(Integer first, Integer rest...)
+    ARG(NO_ARGS)
+
+3.3 返回类型
+  返回类型写在 FUNCTION 之后、函数名之前。
+
+  规则：
+    1. 有返回值时，写具体类型，如 Integer、Decimal、String。
+    2. 无返回值时，写 NO_RETURN_TYPE。
+    3. 返回类型推导时，写 Auto。
+    4. Auto 的推导规则见 3.6。
+    5. 返回类型不写 '@'。
+
+3.4 返回语句
+  使用 RETURN 返回。
+
+  语法：
+    RETURN 返回值 @
+    或
+    RETURN @
+
+  规则：
+    1. 有返回值的函数必须使用 RETURN 返回值 @。
+    2. NO_RETURN_TYPE 函数可以使用 RETURN @ 提前结束，也可以不写 RETURN。
+    3. RETURN 是普通语句，必须以 '@' 结尾。
+    4. RETURN 之后的同一块内语句不可达，建议实现给出警告。
+    5. 返回值类型必须与函数返回类型一致，或可隐式转换。
+
+  示例：
+    RETURN a + b @
+    RETURN @
+
+3.5 函数体
+  函数体写在 BEGIN_FUNCTION 与 END_FUNCTION 之间。
+
+  语法：
+    FUNCTION 返回类型 函数名 ARG(参数列表)
+    BEGIN_FUNCTION
+        函数体语句
+    END_FUNCTION
+
+  规则：
+    1. BEGIN_FUNCTION 与 END_FUNCTION 必须成对出现。
+    2. 函数体内可以声明变量、调用函数、使用控制流。
+    3. 函数体内语句按缩进层级组织，缩进规则见 1.3。
+    4. 函数体可以为空；空函数体仍需 BEGIN_FUNCTION 与 END_FUNCTION。
+    5. 函数不能嵌套定义；函数内不能再写 FUNCTION。
+
+3.6 Auto 返回类型推导
+  返回类型写 Auto 时，由编译器推导返回类型。
+
+  规则：
+    1. 所有 RETURN 语句的返回值类型必须一致。
+    2. 若存在多个 RETURN，类型必须能统一为同一类型。
+    3. 若函数没有 RETURN 值，Auto 推导为 NO_RETURN_TYPE。
+    4. 递归函数不允许使用 Auto，因为无法完成推导。
+    5. 推导失败视为编译错误。
+
+  示例：
+    FUNCTION Auto add ARG(Integer a, Integer b)
+    BEGIN_FUNCTION
+        RETURN a + b @
+    END_FUNCTION
+
+3.7 函数调用
+  使用关键字 CALL 调用函数。
+
+  语法：
+    CALL 函数名(参数列表) @
+
+  规则：
+    1. 普通函数调用必须使用 CALL。
+    2. 调用语句必须以 '@' 结尾。
+    3. 参数个数与类型必须匹配函数声明；默认参数可以省略。
+    4. 有返回值的函数可以把 CALL 表达式用在表达式中，见 3.8。
+    5. 无返回值函数只能作为独立语句调用。
+
+  示例：
+    CALL PRINT("hello") @
+    VAL x Integer = CALL add(1, 2) @
+    CALL greet("CSFC") @          $ 使用默认参数 $
+
+3.8 函数调用作为表达式
+  有返回值的函数调用可以作为表达式的一部分。
+
+  语法：
+    (CALL 函数名(参数列表))
+
+  规则：
+    1. 表达式中的函数调用必须写成 (CALL 函数名(参数列表))。
+    2. CALL 表达式必须用括号包住，再参与外层运算。
+    3. 只有返回类型不是 NO_RETURN_TYPE 的函数才能作为表达式。
+
+  示例：
+    VAL y Integer = (CALL add(1, 2)) * 2 @
+    CALL PRINT((CALL toStr(123))) @
+    VAL z Integer = (CALL add(1, 2)) + (CALL add(3, 4)) @
+
+3.9 函数别名
+  使用 FUNCTION_ 定义函数别名。
+
+  语法：
+    FUNCTION_ 别名 = 原函数名 @
+
+  规则：
+    1. 别名规则同标识符，见 1.5。
+    2. 别名与原函数签名一致。
+    3. 别名是普通声明语句，必须以 '@' 结尾。
+    4. 别名不能与已有函数或变量重名。
+
+  示例：
+    FUNCTION_ print = PRINT @
+    CALL print("hello") @
+
+3.10 主函数 MAIN
+  程序入口是 MAIN 函数。
+
+  标准写法：
+    FUNCTION Integer MAIN(NO_ARGS)
+    BEGIN_FUNCTION
+        函数体
+        RETURN 0 @
+    END_FUNCTION
+
+  带参数写法：
+    FUNCTION Integer MAIN(Str argc(ARRAY), Integer argv)
+    BEGIN_FUNCTION
+        函数体
+        RETURN 0 @
+    END_FUNCTION
+
+  规则：
+    1. MAIN 必须返回 Integer。
+    2. MAIN 的参数形式只能是 NO_ARGS 或 (Str argc(ARRAY), Integer argv)。
+    3. MAIN 由运行时调用，不需要用户显式 CALL。
+    4. 一个模块只能有一个 MAIN。
+    5. MAIN 的 RETURN 值作为进程退出码。
+
+3.11 函数相关错误
+  以下情况视为函数相关错误：
+    1. 缺少 BEGIN_FUNCTION 或 END_FUNCTION。
+    2. 参数列表格式错误，或 NO_ARGS 与空括号混用。
+    3. 默认参数不在参数列表末尾，或默认值不是编译期常量。
+    4. 可变参数不是最后一个参数，或与默认参数冲突。
+    5. 返回类型与 RETURN 值类型不匹配。
+    6. 有返回类型但缺少 RETURN。
+    7. Auto 推导失败或递归使用 Auto。
+    8. 调用时参数个数或类型不匹配。
+    9. 普通函数调用缺少 CALL。
+    10. 表达式中的 CALL 未加括号。
+    11. 函数重名或与变量重名。
+    12. 函数嵌套定义。
+    13. MAIN 签名不合法或重复定义。
+
+
+
+
+
+4. 关于注释
+
+本节是第 1.4 节的补充说明，给出注释的使用方式、示例与常见错误。注释的词法规则以 1.4 为准。
+
+4.1 注释的定位
+  注释是写给人和工具看的说明，不参与程序执行。
+  注释在词法阶段被替换为一个空白，不产生 token。
+  注释可以出现在语句之前、语句之后、单独成行，也可以把一条语句从中间断开。
+
+4.2 单行注释
+  注释写在一行内，以 '$' 开始，以 '$' 结束。
+
+  示例：
+    $ 这是一个单行注释 $
+    VAL x Integer = 0 @ $ 行尾注释 $
+    CALL PRINT("hello") @ $ 输出问候语 $
+
+4.3 行内注释
+  注释可以出现在语句中间，把语句断开。
+
+  示例：
+    VAL x $ 类型是 Integer $ Integer = 0 @
+    CALL PRINT($ 输出内容 $ "hello") @
+
+  等价于：
+    VAL x Integer = 0 @
+    CALL PRINT("hello") @
+
+4.4 多行注释
+  注释可以跨行。
+
+  示例：
+    $ 这是一段
+      跨行注释
+      仍然属于同一个注释 $
+    VAL x Integer = 0 @
+
+  规则：
+    1. 跨行注释在词法上等价于一个空格。
+    2. 跨行注释不保留换行信息；行号仍按实际物理行推进。
+    3. 跨行注释必须在某个 '$' 处闭合。
+
+4.5 注释与字符串
+  双引号字符串内部的 '$' 不开始注释。
+
+  示例：
+    CALL PRINT("$ 这不是注释 $") @
+    CALL PRINT("价格: $5$") @
+
+  上例中字符串内容原样保留，不会被当作注释。
+
+4.6 注释与语句结束符
+  注释不影响 '@' 的作用。
+  '@' 仍然负责结束语句，注释只是被替换为空白。
+
+  示例：
+    VAL x Integer = 0 @ $ 注释在语句之后 $
+    $ 注释在语句之前 $ VAL y Integer = 1 @
+
+  错误示例：
+    VAL x Integer = 0 $ 注释 $   $ 错误：缺少 '@' $
+
+4.7 注释不能拼接 token
+  注释等价于一个空格，不能把两个 token 拼成一个。
+
+  错误示例：
+    VAL xy $注释$ z Integer = 0 @
+
+  这里 xy 和 z 是两个标识符，注释不能把它们拼成 xyz。
+
+4.8 不支持嵌套注释
+  注释到第一个闭合 '$' 结束，不嵌套。
+
+  示例：
+    $ 外层 $ 内层 $   $ 第一个 '$' 就闭合了，后面的内容不是注释 $
+
+  上例中第一个注释是“外层”，其后的“内层”不是注释内容。
+
+4.9 注释的常见错误
+  以下情况视为注释相关错误：
+    1. 未闭合的 '$'。
+    2. 在字符串外部误用 '$' 导致意外注释。
+    3. 试图用注释拼接标识符或关键字。
+    4. 试图嵌套注释。
+    5. 用注释替代 '@' 结束语句。
+
+4.10 注释风格建议
+  1. 注释用于解释“为什么”，而不是复述“做了什么”。
+  2. 函数头部建议用注释说明参数、返回值与副作用。
+  3. 复杂表达式前建议用注释说明意图。
+  4. 注释不要长期保留被注释掉的旧代码；需要时用版本控制。
+
+
+
+
+5. 关于类型
+
+本节定义 CSFC 的类型系统。CSFC 是静态类型语言，变量、参数、返回值、结构体字段都有确定类型。类型名首字母大写。
+
+5.1 类型分类
+  CSFC 类型分为：
+    1. 基础类型：Bool、Integer、Decimal、Character
+    2. 文本类型：String、Str、Text
+    3. 编码文本类型：UTF8、UTF16、UTF32、ASCII_Str
+    4. 特殊文本类型：Regex、FormatString
+    5. 复合类型：ARRAY、结构体（第 16 节）、指针（第 17 节）
+    6. 特殊类型：NO_RETURN_TYPE、Auto（仅用于函数返回类型）
+
+5.2 基础类型
+  Bool
+    布尔值，取值 TRUE / FALSE。
+    字面量见 1.10。
+
+  Integer
+    整数类型。
+    具体宽度由实现定义；USERCODE 使用 Integer 外部接口。
+    整数常量见第 6 节。
+
+  Decimal
+    小数类型。
+    具体精度由实现定义；USERCODE 使用 Decimal 外部接口。
+    浮点常量见第 6 节。
+
+  Character
+    单个字符。
+    字面量使用双引号，见 1.8。
+    成员函数见附录 B。
+
+5.3 文本类型
+  String
+    字符串，字符序列。
+    默认编码为 UTF8。
+    成员函数见附录 B。
+
+  Str<Max = STR_MAX, Min = 0>
+    有长度上限的字符串。
+    Max 为最大长度，Min 为最小长度，默认 0。
+    继承 String 的成员函数，另加长度相关成员函数，见附录 B。
+
+  Text<Max = TEXT_MAX, Min = 0>
+    有长度上限的文本。
+    与 Str 的区别：Text 表示“文本”语义，Str 表示“字符串”语义。
+    成员函数见附录 B。
+
+  Text<Encoding = UTF8, Max = TEXT_MAX>
+    指定编码和最大长度的文本。
+    成员函数见附录 B。
+
+5.4 编码文本类型
+  UTF8
+    UTF-8 编码文本。
+    成员函数见附录 B。
+
+  UTF16
+    UTF-16 编码文本。
+    成员函数见附录 B。
+
+  UTF32
+    UTF-32 编码文本。
+    成员函数见附录 B。
+
+  ASCII_Str
+    ASCII 文本。
+    成员函数见附录 B。
+
+  说明：
+    编码文本类型用于明确指定编码的场合。
+    String 默认 UTF8，等价于 String<Encoding = UTF8>。
+    编码转换使用成员函数 toUTF8 / toUTF16 / toUTF32 / toASCII 或 toEncoding。
+
+5.5 特殊文本类型
+  Regex
+    正则表达式文本。
+    成员函数见附录 B。
+
+  FormatString
+    格式化字符串。
+    成员函数见附录 B。
+
+5.6 复合类型
+  ARRAY
+    数组类型，写作 类型名(ARRAY)。
+    示例：Integer(ARRAY)、Str(ARRAY)。
+    数组元素类型必须一致。
+    ARRAY 使用 1-based 索引：第一个元素下标为 1，最后一个元素下标为 length。
+    数组长度与访问规则见第 19 节。
+
+  结构体
+    使用 BEGIN_STRUCT / END_STRUCT 定义，见第 16 节。
+    结构体名首字母大写。
+
+  指针
+    指针类型见第 17 节。
+
+5.7 特殊类型
+  NO_RETURN_TYPE
+    表示函数无返回值，只能用于函数返回类型。
+
+  Auto
+    表示返回类型由编译器推导，只能用于函数返回类型。
+    推导规则见 3.6。
+
+5.8 类型关系
+  1. String 默认编码为 UTF8。
+  2. String<Encoding = UTF8> 与 String 等价。
+  3. Str<Max, Min> 是带长度上限的 String。
+  4. Text<Max, Min> 是带长度上限的文本类型。
+  5. Text<Encoding, Max> 同时指定编码与长度上限。
+  6. UTF8 / UTF16 / UTF32 / ASCII_Str 是明确编码的文本类型。
+  7. Regex 与 FormatString 是特殊文本类型，不继承 String。
+  8. Character 是单字符类型，不是 String 的子类型。
+  9. Integer 与 Decimal 是不同基础类型，不自动互相转换。
+
+5.9 类型转换
+  1. 隐式转换只允许无损且安全的转换，具体规则由实现定义并在文档中声明。
+  2. 显式转换使用转换函数或转换语法，见第 7 节。
+  3. 整数与小数之间转换必须显式进行。
+  4. 字符串与编码文本之间转换使用成员函数。
+  5. 不允许把 String 隐式转换为 Integer 或 Decimal。
+
+5.10 类型相关错误
+  以下情况视为类型相关错误：
+    1. 变量声明使用未定义类型。
+    2. 赋值类型不匹配且不允许隐式转换。
+    3. 函数参数类型不匹配。
+    4. 返回值类型与函数返回类型不匹配。
+    5. 对 NO_RETURN_TYPE 或 Auto 进行变量声明。
+    6. 对非函数返回位置使用 Auto。
+    7. 数组元素类型不一致。
+    8. 对 String 与 Integer 等不兼容类型做隐式转换。
+
+6. 关于常量
+
+本节定义 CSFC 的预定义常量。常量在程序运行期间不可修改，常量名全大写，使用下划线分隔单词。
+
+6.1 常量使用规则
+  1. 常量名全大写，单词之间用下划线分隔。
+  2. 常量不可赋值，不可作为赋值目标。
+  3. 常量可以在表达式中直接使用。
+  4. 常量类型由常量定义决定。
+  5. 用户不能重新定义预定义常量。
+  6. 用户自定义常量见 6.8。
+
+6.2 整数上限常量
+  INT8_MAX    127
+  INT16_MAX   32767
+  INT32_MAX   2147483647
+  INT64_MAX   9223372036854775807
+  INT128_MAX  2^127 - 1
+  INT256_MAX  2^255 - 1
+  INT512_MAX  2^511 - 1
+
+6.3 整数下限常量
+  INT8_MIN    -128
+  INT16_MIN   -32768
+  INT32_MIN   -2147483648
+  INT64_MIN   -9223372036854775808
+  INT128_MIN  -2^127
+  INT256_MIN  -2^255
+  INT512_MIN  -2^511
+
+6.4 无符号整数上限常量
+  UINT8_MAX    255
+  UINT16_MAX   65535
+  UINT32_MAX   4294967295
+  UINT64_MAX   18446744073709551615
+  UINT128_MAX  2^128 - 1
+  UINT256_MAX  2^256 - 1
+  UINT512_MAX  2^512 - 1
+
+6.5 文本与大小常量
+  TEXT_MAX     文本最大长度
+  STR_MAX      字符串最大长度
+  SIZE_MAX     无符号大小类型最大值
+  SSIZE_MAX    有符号大小类型最大值
+  PTRDIFF_MAX  指针差值最大值
+  PTRDIFF_MIN  指针差值最小值
+
+  说明：
+    TEXT_MAX 与 STR_MAX 的默认值由实现定义，建议为 2^31 - 1。
+    SIZE_MAX 的取值与 Size_t 类型定义一致，见第 5 节。
+
+6.6 浮点常量
+  FLT_MAX       单精度浮点数最大值
+  FLT_MIN       单精度浮点数最小正正规值
+  DBL_MAX       双精度浮点数最大值
+  DBL_MIN       双精度浮点数最小正正规值
+  LDBL_MAX      长双精度浮点数最大值
+  LDBL_MIN      长双精度浮点数最小正正规值
+  FLT_EPSILON   单精度机器 epsilon
+  DBL_EPSILON   双精度机器 epsilon
+  INFINITY      无穷大
+  NAN           非数
+
+6.7 数学常量
+  PI       圆周率 π ≈ 3.141592653589793
+  E        自然常数 e ≈ 2.718281828459045
+  TAU      2π ≈ 6.283185307179586
+  PHI      黄金比例 φ ≈ 1.618033988749895
+  SQRT2    √2 ≈ 1.4142135623730951
+  SQRT3    √3 ≈ 1.7320508075688772
+  LN2      ln 2 ≈ 0.6931471805599453
+  LN10     ln 10 ≈ 2.302585092994046
+  LOG2E    log2 e ≈ 1.4426950408889634
+  LOG10E   log10 e ≈ 0.4342944819032518
+
+6.8 字符与编码常量
+  CHAR_MAX              字符类型最大值
+  CHAR_MIN              字符类型最小值
+  UCHAR_MAX             无符号字符最大值
+  ASCII_MAX             127
+  ASCII_MIN             0
+  UTF8_MAX_BYTES        UTF-8 单字符最大字节数，通常为 4
+  UTF16_MAX_CODE_UNITS  UTF-16 单字符最大码元数，通常为 2
+  UNICODE_MAX           Unicode 最大码点，0x10FFFF
+
+6.9 用户自定义常量
+  用户可以使用 CONST 定义常量。
+
+  语法：
+    CONST 常量名 类型 = 值 @
+
+  规则：
+    1. 常量名全大写，规则同 1.5。
+    2. 值必须是编译期常量表达式。
+    3. 常量定义是普通语句，必须以 '@' 结尾。
+    4. 常量不可重新赋值。
+    5. 常量作用域规则同变量，见 2.4。
+
+  示例：
+    CONST MAX_COUNT Integer = 100 @
+    CONST GREETING String = "hello" @
+
+6.10 常量相关错误
+  以下情况视为常量相关错误：
+    1. 对预定义常量赋值。
+    2. 重新定义预定义常量。
+    3. 用户常量名不符合命名规则。
+    4. 用户常量值不是编译期常量表达式。
+    5. 常量定义缺少 '@'。
+    6. 常量名与同作用域变量或函数重名。
+
+
+
+
+
+7. 关于运算
+
+本节定义 CSFC 的运算符与运算规则。运算符分为逻辑、算术、比较、位运算、文本与格式化运算。所有表达式最终产生一个确定类型的值。
+
+7.1 运算分类
+  CSFC 运算分为：
+    1. 逻辑运算
+    2. 算术运算
+    3. 比较运算
+    4. 位运算
+    5. 文本运算
+    6. 类型转换运算
+    7. 特殊运算（阶乘、排列、组合等）
+
+7.2 逻辑运算
+  '!'   非运算，作用于 Bool
+  '&&'  与运算，作用于 Bool
+  '||'  或运算，作用于 Bool
+
+  规则：
+    1. 逻辑运算的操作数必须是 Bool。
+    2. '&&' 与 '||' 支持短路求值。
+    3. '&&' 左侧为 FALSE 时，右侧不求值。
+    4. '||' 左侧为 TRUE 时，右侧不求值。
+    5. '!' 的优先级高于 '&&' 和 '||'。
+    6. 逻辑运算结果是 Bool。
+
+  示例：
+    TRUE && FALSE     $ FALSE $
+    TRUE || FALSE     $ TRUE $
+    !TRUE             $ FALSE $
+    FALSE && (CALL sideEffect())   $ 右侧不执行 $
+
+7.3 算术运算
+  '+'   加法
+  '-'   减法
+  '*'   乘法
+  '/'   除法
+  '%'   Integer 的 mod 运算
+  '^'   幂运算
+  DMOD(Decimal, Decimal)   Decimal 的 mod 运算
+  FACTORIAL(Decimal)       阶乘运算
+
+  规则：
+    1. '+'、'-'、'*'、'/' 可用于 Integer 与 Decimal。
+    2. '/' 作用于 Integer 时是整数除法，结果向零截断。
+    3. '%' 只作用于 Integer。
+    4. '^' 只表示幂运算，不表示异或。
+    5. DMOD 只作用于 Decimal。
+    6. FACTORIAL 的参数必须是非负整数或整数值的 Decimal，否则报错。
+    7. 除数为 0 视为运行时错误。
+    8. 整数溢出行为由实现定义；建议实现提供溢出检查选项。
+
+  负数取模规则：
+    1. Integer 的 '%' 结果符号与被除数一致。
+       例：-7 % 3 = -1，7 % -3 = 1。
+    2. DMOD 的结果符号与被除数一致。
+       例：DMOD(-7.5, 3) = -1.5。
+
+  示例：
+    1 + 2             $ 3 $
+    7 / 2             $ 3，整数除法向零截断 $
+    7 % 3             $ 1 $
+    -7 % 3            $ -1 $
+    2 ^ 10            $ 1024 $
+    DMOD(7.5, 2.0)    $ 1.5 $
+    FACTORIAL(5)      $ 120 $
+
+7.4 比较运算
+  '<'   小于
+  '<='  小于等于
+  '>'   大于
+  '>='  大于等于
+  '=='  等于
+  '!='  不等于
+
+  规则：
+    1. 比较运算结果是 Bool。
+    2. 数值类型之间可比较：Integer 与 Integer、Decimal 与 Decimal。
+    3. Integer 与 Decimal 比较时，Integer 隐式提升为 Decimal。
+    4. 文本类型之间可比较，按字典序比较。
+    5. Bool 之间可比较 TRUE / FALSE。
+    6. 不同类型之间不允许直接用 '==' 或 '!=' 比较，除非存在显式转换。
+    7. '==' 与 '!=' 的优先级低于大小比较。
+
+  示例：
+    1 < 2             $ TRUE $
+    1.5 >= 1          $ TRUE $
+    "abc" < "abd"     $ TRUE $
+    TRUE == FALSE     $ FALSE $
+
+7.5 位运算
+  '&'    按位与
+  '|'    按位或
+  '~'    按位取反
+  '<<'   左移
+  '>>'   右移
+  '>>>'  无符号右移
+  XOR(Integer, Integer)  按位异或
+
+  规则：
+    1. 位运算只作用于 Integer。
+    2. 按位异或必须使用 XOR(a, b) 函数，不使用 '^'。
+    3. '^' 只表示幂运算，见 7.3。
+    4. 移位位数必须是非负整数。
+    5. 移位超过位宽的行为由实现定义。
+    6. 位运算结果是 Integer。
+
+  示例：
+    0b1010 & 0b1100        $ 0b1000 $
+    0b1010 | 0b1100        $ 0b1110 $
+    XOR(0b1010, 0b1100)    $ 0b0110 $
+    ~0                     $ 按位取反 $
+    1 << 3                 $ 8 $
+    8 >> 2                 $ 2 $
+
+7.6 文本运算
+  CONCAT(String, String)   字符串拼接
+  LENGTH(String)           字符串长度
+  SUBSTR(String, start, len)  取子串
+  INDEXOF(String, sub)     查找子串
+  REPLACE(String, old, new)   替换
+  SPLIT(String, sep)       拆分
+  TRIM(String)             去首尾空白
+  UPPER(String)            转大写
+  LOWER(String)            转小写
+  MATCH(Regex, String)     正则匹配
+  FORMAT(FormatString, args)  格式化
+
+  规则：
+    1. 文本运算不修改原字符串，返回新字符串。
+    2. 文本运算的参数类型必须匹配。
+    3. CONCAT 与 String.concat 成员函数等价。
+    4. MATCH 返回 Bool 或匹配结果，具体见第 9 节标准库。
+    5. FORMAT 的占位符规则见第 9 节。
+
+  示例：
+    CONCAT("hello", " world")     $ "hello world" $
+    LENGTH("CSFC")                $ 4 $
+    SUBSTR("hello", 1, 3)         $ "ell" $
+    UPPER("abc")                  $ "ABC" $
+
+7.7 类型转换运算
+  CAST(类型, 值)       显式类型转换
+  TO_INTEGER(值)      转为 Integer
+  TO_DECIMAL(值)      转为 Decimal
+  TO_STRING(值)       转为 String
+  TO_BOOL(值)         转为 Bool
+
+  规则：
+    1. 显式转换使用 CAST 或 TO_* 函数。
+    2. 转换失败视为运行时错误或返回 NULL，由实现定义。
+    3. 字符串转数值时，非法格式视为转换失败。
+    4. 数值转字符串使用默认格式；需要格式化时使用 FORMAT。
+
+  示例：
+    CAST(Integer, "123")      $ 123 $
+    TO_STRING(123)            $ "123" $
+    TO_DECIMAL(1)             $ 1.0 $
+
+7.8 特殊运算
+  ABS(x)                  绝对值
+  SQRT(Decimal)           平方根
+  ROUND(Decimal, n)       四舍五入到 n 位
+  FLOOR(Decimal)          向下取整
+  CEIL(Decimal)           向上取整
+  GCD(Integer, Integer)   最大公约数
+  LCM(Integer, Integer)   最小公倍数
+  PERM(Integer, Integer)  排列数
+  COMB(Integer, Integer)  组合数
+
+  规则：
+    1. ABS 作用于 Integer 或 Decimal。
+    2. SQRT 的参数必须非负。
+    3. ROUND 的 n 必须是非负整数。
+    4. GCD / LCM 的参数必须是非负整数。
+    5. PERM(n, k) / COMB(n, k) 要求 n >= k >= 0。
+    6. 参数越界视为运行时错误。
+
+  示例：
+    ABS(-3)             $ 3 $
+    SQRT(9.0)           $ 3.0 $
+    ROUND(3.14159, 2)   $ 3.14 $
+    FLOOR(3.9)          $ 3 $
+    CEIL(3.1)           $ 4 $
+    GCD(12, 18)         $ 6 $
+    LCM(4, 6)           $ 12 $
+    PERM(5, 2)          $ 20 $
+    COMB(5, 2)          $ 10 $
+
+7.9 运算符优先级
+  从高到低：
+    1. '!'、'~'、一元 '+'、一元 '-'
+    2. '^'
+    3. '*'、'/'、'%'
+    4. '+'、'-'
+    5. '<<'、'>>'、'>>>'
+    6. '<'、'<='、'>'、'>='
+    7. '=='、'!='
+    8. '&'
+    9. '|'
+    10. '&&'
+    11. '||'
+
+  说明：
+    XOR(a, b) 是函数调用，按函数调用规则参与运算，不在运算符优先级表中单列。
+    优先级高的先计算；同优先级从左到右结合，除非另有说明。
+    建议用括号明确复杂表达式。
+
+7.10 运算相关错误
+  以下情况视为运算相关错误：
+    1. 逻辑运算操作数不是 Bool。
+    2. 除数为 0。
+    3. 对 Integer 使用 DMOD，或对 Decimal 使用 '%'。
+    4. 阶乘参数为负数或非整数。
+    5. 位运算操作数不是 Integer。
+    6. 使用 '^' 表示按位异或；位异或必须使用 XOR(a, b)。
+    7. 移位位数为负数。
+    8. 不同类型直接比较且无显式转换。
+    9. 类型转换失败。
+    10. 特殊运算参数越界。
+
+
+
+
+8. 关于文件操作
+
+本节定义 CSFC 的文件操作。文件操作以 FILE 对象为中心，使用 FILE.xxx() 方法调用。所有文件操作语句必须以 '@' 结尾。
+
+8.1 FILE 对象
+  FILE 是文件句柄类型。
+  使用 FILE.xxx() 形式调用文件方法。
+  FILE 对象由 FILE.open() 创建，由 FILE.close() 关闭。
+  未关闭的 FILE 对象在程序结束时由运行时自动关闭。
+
+8.2 打开文件
+  FILE.open(path, mode) -> FILE
+  path: 文件路径，String
+  mode: 打开模式，String 或枚举
+
+  常用模式：
+    "r"   只读
+    "w"   只写，清空或创建
+    "a"   追加
+    "r+"  读写
+    "w+"  读写，清空或创建
+    "a+"  读写，追加
+
+  规则：
+    1. 打开失败返回 NULL，或抛出运行时错误，由实现定义。
+    2. 同一 FILE 对象不能重复打开。
+    3. 路径规则由平台决定。
+
+  示例：
+    VAL f FILE = CALL FILE.open("data.txt", "r") @
+    BEGIN_IF f == NULL
+        CALL PRINT("打开失败") @
+        RETURN 1 @
+    END_IF
+
+8.3 关闭文件
+  FILE.close() -> NO_RETURN_TYPE
+
+  规则：
+    1. 关闭后 FILE 对象不可再用于读写。
+    2. 重复关闭视为错误。
+    3. 关闭失败返回错误或抛出异常，由实现定义。
+
+  示例：
+    CALL f.close() @
+
+8.4 读取
+  FILE.read(n) -> String
+    读取最多 n 个字符，返回读取到的内容。
+  FILE.readAll() -> String
+    读取剩余全部内容。
+  FILE.readLine() -> String
+    读取一行，不含换行符。
+  FILE.readByte() -> Integer
+    读取一个字节，返回 0~255；EOF 返回 -1。
+  FILE.eof() -> Bool
+    是否到达文件末尾。
+
+  规则：
+    1. 读取操作不修改文件位置以外的状态。
+    2. 读取失败返回 NULL 或抛出错误，由实现定义。
+    3. EOF 后继续读取返回空字符串或 -1。
+
+  示例：
+    VAL line String = CALL f.readLine() @
+    VAL all String = CALL f.readAll() @
+    VAL b Integer = CALL f.readByte() @
+
+8.5 写入
+  FILE.write(data) -> Integer
+    写入字符串或字节序列，返回写入的字节数。
+  FILE.writeLine(data) -> Integer
+    写入一行并追加换行符。
+  FILE.flush() -> NO_RETURN_TYPE
+    刷新缓冲区。
+
+  规则：
+    1. 写入前文件必须以可写模式打开。
+    2. 写入失败返回错误码或抛出异常，由实现定义。
+    3. flush 保证缓冲区内容写入底层存储。
+
+  示例：
+    CALL f.write("hello") @
+    CALL f.writeLine("world") @
+    CALL f.flush() @
+
+8.6 定位
+  FILE.seek(offset, origin) -> NO_RETURN_TYPE
+    origin: 0 文件头，1 当前位置，2 文件尾。
+  FILE.tell() -> Integer
+    返回当前文件位置。
+  FILE.size() -> Integer
+    返回文件大小。
+
+  示例：
+    CALL f.seek(0, 0) @
+    VAL pos Integer = CALL f.tell() @
+    VAL sz Integer = CALL f.size() @
+
+8.7 文件属性与操作
+  FILE.exists(path) -> Bool
+  FILE.remove(path) -> Bool
+  FILE.rename(oldPath, newPath) -> Bool
+  FILE.copy(srcPath, dstPath) -> Bool
+  FILE.isFile(path) -> Bool
+  FILE.isDir(path) -> Bool
+
+  规则：
+    1. 这些是静态方法，通过 FILE.xxx() 调用，不需要 FILE 对象。
+    2. 操作失败返回 FALSE 或抛出错误，由实现定义。
+
+  示例：
+    BEGIN_IF CALL FILE.exists("data.txt")
+        CALL PRINT("存在") @
+    END_IF
+    CALL FILE.remove("old.txt") @
+
+8.8 错误处理
+  文件操作错误包括：
+    1. 打开失败。
+    2. 读写失败。
+    3. 定位越界。
+    4. 对已关闭文件操作。
+    5. 权限不足。
+    6. 路径不存在。
+
+  建议实现提供：
+    FILE.error() -> String
+    FILE.errno() -> Integer
+
+  示例：
+    BEGIN_IF f == NULL
+        CALL PRINT(CALL FILE.error()) @
+    END_IF
+
+8.9 文件操作相关错误
+  以下情况视为文件操作相关错误：
+    1. 使用未打开或已关闭的 FILE 对象。
+    2. 以只读模式写入，或以只写模式读取。
+    3. 定位偏移为负或越界。
+    4. 重复关闭同一 FILE 对象。
+    5. 路径为空或非法。
+    6. 文件操作语句缺少 '@'。
+
+
+9. 关于其他标准库函数
+
+本节定义 CSFC 标准库中除文件操作以外的常用函数。所有标准库函数均以大写函数名或类型成员函数形式提供。
+
+9.1 输入输出
+  INPUT(Str PROMPT = "") -> String
+    从标准输入读取一行，返回字符串。
+    PROMPT 为提示文本，默认为空。
+    读取失败返回 NULL。
+
+  PRINT(Str STR, Str END = "\n", Str BEGIN = "", Integer STEP = 1) -> NO_RETURN_TYPE
+    输出内容。
+    STR: 输出内容
+    END: 结尾，默认换行
+    BEGIN: 开头，默认无
+    STEP: 步长，默认 1，取值范围 [0, STR.size()]
+
+  PRINTLN(Str STR) -> NO_RETURN_TYPE
+    输出并换行，等价于 PRINT(STR, END = "\n")。
+
+  EPRINT(Str STR) -> NO_RETURN_TYPE
+    输出到标准错误。
+
+  示例：
+    VAL name String = CALL INPUT("请输入名字: ") @
+    CALL PRINT("hello") @
+    CALL PRINT("0h0eolwloon lwdonrbled?!", END = "\n", BEGIN = "", STEP = 2) @
+
+9.2 字符串函数
+  CONCAT(String a, String b) -> String
+  LENGTH(String s) -> Integer
+  SUBSTR(String s, Integer start, Integer len) -> String
+  INDEXOF(String s, String sub) -> Integer
+  CONTAINS(String s, String sub) -> Bool
+  STARTSWITH(String s, String prefix) -> Bool
+  ENDSWITH(String s, String suffix) -> Bool
+  REPLACE(String s, String old, String new) -> String
+  SPLIT(String s, String sep) -> String(ARRAY)
+  TRIM(String s) -> String
+  UPPER(String s) -> String
+  LOWER(String s) -> String
+  TO_CHAR_ARRAY(String s) -> Character(ARRAY)
+
+  规则：
+    1. 这些函数与 String 成员函数等价，见附录 B。
+    2. 字符串不可变，函数返回新字符串。
+    3. INDEXOF 未找到返回 -1。
+
+  示例：
+    CALL PRINT(CONCAT("hello", " world")) @
+    VAL n Integer = CALL LENGTH("CSFC") @
+    VAL part String = CALL SUBSTR("hello", 1, 3) @
+
+9.3 数学函数
+  ABS(x) -> 同类型
+  SQRT(Decimal x) -> Decimal
+  POW(Decimal base, Decimal exp) -> Decimal
+  ROUND(Decimal x, Integer n) -> Decimal
+  FLOOR(Decimal x) -> Integer
+  CEIL(Decimal x) -> Integer
+  TRUNC(Decimal x) -> Integer
+  MIN(a, b) -> 同类型
+  MAX(a, b) -> 同类型
+  CLAMP(x, min, max) -> 同类型
+  GCD(Integer a, Integer b) -> Integer
+  LCM(Integer a, Integer b) -> Integer
+  PERM(Integer n, Integer k) -> Integer
+  COMB(Integer n, Integer k) -> Integer
+  FACTORIAL(Decimal x) -> Decimal
+  DMOD(Decimal a, Decimal b) -> Decimal
+
+  规则：
+    1. 数学函数参数越界视为运行时错误。
+    2. SQRT 参数必须非负。
+    3. GCD / LCM 参数必须非负。
+    4. PERM / COMB 要求 n >= k >= 0。
+
+  示例：
+    VAL r Decimal = CALL SQRT(9.0) @
+    VAL m Integer = CALL GCD(12, 18) @
+
+9.4 正则函数
+  MATCH(Regex re, String s) -> Bool
+  FIND(Regex re, String s) -> String
+  FINDALL(Regex re, String s) -> String(ARRAY)
+  REPLACE_REGEX(Regex re, String s, String replacement) -> String
+  SPLIT_REGEX(Regex re, String s) -> String(ARRAY)
+  COMPILE_REGEX(String pattern, String flags = "") -> Regex
+
+  规则：
+    1. Regex 类型见第 5 节。
+    2. 正则语法与标志位见附录 B 与第 19 节。
+    3. 编译失败返回 NULL 或抛出错误，由实现定义。
+
+  示例：
+    VAL re Regex = CALL COMPILE_REGEX("\\d+") @
+    VAL ok Bool = CALL MATCH(re, "abc123") @
+    VAL nums String(ARRAY) = CALL FINDALL(re, "a1b22") @
+
+9.5 格式化函数
+  FORMAT(FormatString fmt, ...) -> String
+  FORMAT_STRING(String fmt, ...) -> String
+
+  规则：
+    1. 占位符使用 {}，按顺序替换。
+    2. 支持 {0}、{1} 这类位置占位符。
+    3. 格式化参数类型必须匹配占位符。
+    4. 占位符数量与参数数量不一致视为错误。
+
+  示例：
+    VAL s String = CALL FORMAT("hello {}", "CSFC") @
+    VAL t String = CALL FORMAT("{0} + {1} = {2}", 1, 2, 3) @
+
+9.6 类型转换函数
+  TO_INTEGER(x) -> Integer
+  TO_DECIMAL(x) -> Decimal
+  TO_STRING(x) -> String
+  TO_BOOL(x) -> Bool
+  CAST(类型, x) -> 类型
+
+  规则：
+    1. 转换失败视为运行时错误或返回 NULL，由实现定义。
+    2. 字符串转数值时，非法格式视为转换失败。
+    3. 数值转字符串使用默认格式。
+
+  示例：
+    VAL i Integer = CALL TO_INTEGER("123") @
+    VAL s String = CALL TO_STRING(123) @
+
+9.7 系统与时间函数
+  NOW() -> Integer
+    返回当前时间戳，单位由实现定义，建议毫秒。
+  TIME() -> Integer
+    返回当前 Unix 时间戳，单位秒。
+  SLEEP(Integer ms) -> NO_RETURN_TYPE
+    休眠指定毫秒。
+  EXIT(Integer code) -> NO_RETURN_TYPE
+    以指定退出码结束程序。
+  GETENV(String name) -> String
+    读取环境变量，不存在返回 NULL。
+  SETENV(String name, String value) -> Bool
+    设置环境变量。
+
+  示例：
+    CALL SLEEP(1000) @
+    VAL ts Integer = CALL TIME() @
+    CALL EXIT(0) @
+
+9.8 随机数函数
+  RANDOM() -> Decimal
+    返回 [0, 1) 之间的随机小数。
+  RANDINT(Integer min, Integer max) -> Integer
+    返回 [min, max] 之间的随机整数。
+  SEED(Integer seed) -> NO_RETURN_TYPE
+    设置随机种子。
+
+  示例：
+    CALL SEED(42) @
+    VAL r Integer = CALL RANDINT(1, 100) @
+
+9.9 数组函数
+  ARRAY_LENGTH(ARRAY a) -> Integer
+  ARRAY_GET(ARRAY a, Integer index) -> 元素类型
+  ARRAY_SET(ARRAY a, Integer index, 元素类型 value) -> NO_RETURN_TYPE
+  ARRAY_PUSH(ARRAY a, 元素类型 value) -> NO_RETURN_TYPE
+  ARRAY_POP(ARRAY a) -> 元素类型
+  ARRAY_INSERT(ARRAY a, Integer index, 元素类型 value) -> NO_RETURN_TYPE
+  ARRAY_REMOVE(ARRAY a, Integer index) -> 元素类型
+  ARRAY_SLICE(ARRAY a, Integer start, Integer len) -> ARRAY
+
+  规则：
+    1. 数组类型写作 类型名(ARRAY)，见第 5 节。
+    2. 下标越界视为运行时错误。
+    3. ARRAY_PUSH / ARRAY_POP 用于可变数组。
+
+  示例：
+    VAL arr Integer(ARRAY) = CALL ARRAY_NEW(10) @
+    CALL ARRAY_SET(arr, 0, 42) @
+    VAL v Integer = CALL ARRAY_GET(arr, 0) @
+
+9.10 标准库相关错误
+  以下情况视为标准库相关错误：
+    1. 参数个数或类型不匹配。
+    2. 参数越界。
+    3. 转换失败。
+    4. 正则编译失败。
+    5. 格式化占位符与参数不匹配。
+    6. 数组下标越界。
+    7. 环境变量不存在且未处理 NULL。
+
+
+
+
+
+
+10. 关于条件语句
+
+本节定义 CSFC 的条件语句。条件语句根据 Bool 表达式选择执行分支。条件语句使用 IF / BEGIN_IF / ELSE / BEGIN_ELSE / END_ELSE / END_IF 块结构。块头不跟 '@'，块内普通语句必须以 '@' 结尾。
+
+10.1 IF 语句
+  基本语法：
+    IF (条件)
+    BEGIN_IF
+        语句块
+    END_IF
+
+  规则：
+    1. 条件必须是 Bool 表达式。
+    2. IF (条件) 是条件头，不跟 '@'。
+    3. BEGIN_IF 是块开始，不跟 '@'。
+    4. END_IF 是块结束，不跟 '@'。
+    5. BEGIN_IF 与 END_IF 必须成对出现。
+    6. 块内普通语句必须以 '@' 结尾。
+    7. 条件为 TRUE 时执行块内语句，否则跳过。
+    8. 块内可以为空。
+
+  示例：
+    IF (x > 0)
+    BEGIN_IF
+        CALL PRINT("正数") @
+    END_IF
+
+10.2 IF-ELSE 语句
+  语法：
+    IF (条件)
+    BEGIN_IF
+        语句块1
+    ELSE
+    BEGIN_ELSE
+        语句块2
+    END_ELSE
+    END_IF
+
+  规则：
+    1. 条件为 TRUE 执行语句块1，否则执行语句块2。
+    2. ELSE 是 else 头，不跟 '@'。
+    3. BEGIN_ELSE 是 else 块开始，不跟 '@'。
+    4. END_ELSE 是 else 块结束，不跟 '@'。
+    5. END_IF 结束整个条件语句，不跟 '@'。
+    6. 一个 IF 最多一个 ELSE。
+    7. ELSE 必须与最近的未匹配 IF 配对。
+
+  示例：
+    IF (x > 0)
+    BEGIN_IF
+        CALL PRINT("正数") @
+    ELSE
+    BEGIN_ELSE
+        CALL PRINT("非正数") @
+    END_ELSE
+    END_IF
+
+10.3 ELSE-IF 链
+  语法：
+    IF (条件1)
+    BEGIN_IF
+        语句块1
+    ELIF (条件2)
+    BEGIN_ELIF
+        语句块2
+    ELIF (条件3)
+    BEGIN_ELIF
+        语句块3
+    ELSE
+    BEGIN_ELSE
+        语句块4
+    END_ELSE
+    END_IF
+
+  规则：
+    1. 按顺序判断条件，第一个为 TRUE 的分支执行，其余跳过。
+    2. ELSE (条件) 是条件头，不跟 '@'。
+    3. BEGIN_ELIF 是块开始，不跟 '@'。
+    4. BEGIN_ELIF 必须位于 BEGIN_IF 之后、BEGIN_ELSE 之前。
+    5. ELSE 分支可选，且必须位于最后。
+    6. 所有分支共用一个 END_IF。
+
+  示例：
+    IF (score >= 90)
+    BEGIN_IF
+        CALL PRINT("A") @
+    ELIF (score >= 80)
+    BEGIN_ELIF
+        CALL PRINT("B") @
+    ELIF (score >= 60)
+    BEGIN_ELIF
+        CALL PRINT("C") @
+    ELSE
+    BEGIN_ELSE
+        CALL PRINT("D") @
+    END_ELSE
+    END_IF
+
+10.4 嵌套条件
+  条件语句可以嵌套。
+
+  规则：
+    1. 内层 IF 必须完整包含在某个分支的语句块内。
+    2. 内层 END_IF 与外层 END_IF 不能交叉。
+    3. 嵌套层级由缩进体现，缩进规则见 1.3。
+
+  示例：
+    IF (x > 0)
+    BEGIN_IF
+        IF (x > 10)
+        BEGIN_IF
+            CALL PRINT("大于 10") @
+        ELSE
+        BEGIN_ELSE
+            CALL PRINT("1 到 10") @
+        END_ELSE
+        END_IF
+    ELSE
+    BEGIN_ELSE
+        CALL PRINT("非正数") @
+    END_ELSE
+    END_IF
+
+10.5 条件表达式
+  条件表达式必须是 Bool 类型。
+
+  规则：
+    1. 允许直接使用 Bool 变量、比较表达式、逻辑表达式。
+    2. 不允许把 Integer 或 String 直接当作条件。
+    3. 需要判断非空、非零时，必须显式比较。
+    4. 逻辑运算短路规则见 7.2。
+
+  示例：
+    IF (flag)
+    BEGIN_IF
+        CALL PRINT("flag 为 TRUE") @
+    END_IF
+
+    IF (s != NULL)
+    BEGIN_IF
+        CALL PRINT(s) @
+    END_IF
+
+10.6 条件语句与语句结束符
+  IF (条件)、BEGIN_IF、ELSE、BEGIN_ELSE、END_ELSE、END_IF、
+  ELIF (条件)、BEGIN_ELIF 均不跟 '@'。
+  块内普通语句必须跟 '@'。
+
+  正确：
+    IF (x > 0)
+    BEGIN_IF
+        x = x - 1 @
+    END_IF
+
+  错误：
+    IF (x > 0) @
+    BEGIN_IF
+        x = x - 1 @
+    END_IF
+
+10.7 条件语句相关错误
+  以下情况视为条件语句相关错误：
+    1. 缺少 END_IF。
+    2. ELSE 或 BEGIN_ELSE 没有对应的 IF。
+    3. END_ELSE 没有对应的 BEGIN_ELSE。
+    4. ELSE 之后又出现 ELIF 或 ELSE。
+    5. 条件表达式不是 Bool。
+    6. 块头写了 '@'，或块内普通语句缺少 '@'。
+    7. 嵌套块交叉。
+    8. 缩进不一致。
+
+
+
+
+
+11. 关于循环
+
+本节定义 CSFC 的循环语句。循环语句用于重复执行语句块。循环使用 WHILE / BEGIN_WHILE / END_WHILE 与 FOR / BEGIN_FOR / END_FOR 块结构。块头不跟 '@'，块内普通语句必须以 '@' 结尾。
+
+11.1 WHILE 循环
+  语法：
+    WHILE (条件)
+    BEGIN_WHILE
+        语句块
+    END_WHILE
+
+  规则：
+    1. 条件必须是 Bool 表达式。
+    2. WHILE (条件) 是循环头，不跟 '@'。
+    3. BEGIN_WHILE 是块开始，不跟 '@'。
+    4. END_WHILE 是块结束，不跟 '@'。
+    5. BEGIN_WHILE 与 END_WHILE 必须成对出现。
+    6. 每次迭代前判断条件，为 TRUE 时执行块内语句。
+    7. 条件为 FALSE 时退出循环。
+    8. 块内普通语句必须以 '@' 结尾。
+    9. 块内可以为空，但空循环可能永不结束，建议避免。
+
+  示例：
+    VAL i Integer = 0 @
+    WHILE (i < 10)
+    BEGIN_WHILE
+        CALL PRINT(i) @
+        i = i + 1 @
+    END_WHILE
+
+11.2 FOR 循环
+  FOR 支持三种形式：
+    1. FOR (次数)
+    2. FOR (条件)
+    3. FOR (初始化 ? 条件 ? 更新)
+
+  语法：
+    FOR (次数)
+    BEGIN_FOR
+        语句块
+    END_FOR
+
+    FOR (条件)
+    BEGIN_FOR
+        语句块
+    END_FOR
+
+    FOR (初始化 ? 条件 ? 更新)
+    BEGIN_FOR
+        语句块
+    END_FOR
+
+  规则：
+    1. FOR 头不跟 '@'。
+    2. BEGIN_FOR 是块开始，不跟 '@'。
+    3. END_FOR 是块结束，不跟 '@'。
+    4. BEGIN_FOR 与 END_FOR 必须成对出现。
+    5. 块内普通语句必须以 '@' 结尾。
+
+11.3 FOR (次数)
+  语法：
+    FOR (次数)
+    BEGIN_FOR
+        语句块
+    END_FOR
+
+  规则：
+    1. 次数必须是 Integer 表达式。
+    2. 循环执行指定次数，从 0 到 次数 - 1。
+    3. 次数为 0 或负数时，循环体不执行。
+    4. 循环变量由实现隐式提供，用户不可直接引用。
+    5. 如果需要循环变量，使用三段式 FOR。
+
+  示例：
+    FOR (10)
+    BEGIN_FOR
+        CALL PRINT("hello") @
+    END_FOR
+
+11.4 FOR (条件)
+  语法：
+    FOR (条件)
+    BEGIN_FOR
+        语句块
+    END_FOR
+
+  规则：
+    1. 条件必须是 Bool 表达式。
+    2. 每次迭代前判断条件，为 TRUE 时执行块内语句。
+    3. 条件为 FALSE 时退出循环。
+    4. 与 WHILE 的区别仅在于关键字不同，语义相同。
+
+  示例：
+    VAL i Integer = 0 @
+    FOR (i < 10)
+    BEGIN_FOR
+        CALL PRINT(i) @
+        i = i + 1 @
+    END_FOR
+
+11.5 FOR (初始化 ? 条件 ? 更新)
+  语法：
+    FOR (初始化 ? 条件 ? 更新)
+    BEGIN_FOR
+        语句块
+    END_FOR
+
+  规则：
+    1. 三部分用 '?' 分隔，必须恰好两个 '?'。
+    2. 初始化部分只执行一次，可以是变量声明或赋值。
+    3. 条件部分必须是 Bool 表达式，每次迭代前判断。
+    4. 更新部分在每次迭代后执行。
+    5. 三部分都可以为空；条件为空时视为 TRUE，可能无限循环。
+    6. 初始化中声明的变量作用域限于循环头和循环体。
+
+  示例：
+    FOR (VAL i Integer = 0 ? i < 10 ? i = i + 1)
+    BEGIN_FOR
+        CALL PRINT(i) @
+    END_FOR
+
+11.6 FOR 形式判定
+  FOR 括号内的内容按以下规则判定：
+    1. 若包含恰好两个 '?'，按三段式解析。
+    2. 若不包含 '?'，且表达式类型为 Integer，按 FOR (次数) 解析。
+    3. 若不包含 '?'，且表达式类型为 Bool，按 FOR (条件) 解析。
+    4. 其他情况视为语法错误。
+
+  示例：
+    FOR (10)                          $ 次数 $
+    FOR (i < 10)                      $ 条件 $
+    FOR (VAL i Integer = 0 ? i < 10 ? i = i + 1)   $ 三段式 $
+
+11.7 BREAK 与 CONTINUE
+  BREAK 用于立即退出当前循环。
+  CONTINUE 用于跳过当前迭代，进入下一次迭代。
+
+  语法：
+    BREAK @
+    CONTINUE @
+
+  规则：
+    1. BREAK 与 CONTINUE 是普通语句，必须以 '@' 结尾。
+    2. BREAK 退出最内层循环。
+    3. CONTINUE 跳过最内层循环当前迭代的剩余语句。
+    4. 在循环外使用 BREAK 或 CONTINUE 视为错误。
+    5. BREAK 与 CONTINUE 只影响最内层循环。
+
+  示例：
+    FOR (VAL i Integer = 0 ? i < 10 ? i = i + 1)
+    BEGIN_FOR
+        IF (i == 5)
+        BEGIN_IF
+            BREAK @
+        END_IF
+        IF (i % 2 == 0)
+        BEGIN_IF
+            CONTINUE @
+        END_IF
+        CALL PRINT(i) @
+    END_FOR
+
+11.8 嵌套循环
+  循环可以嵌套。
+
+  规则：
+    1. 内层循环必须完整包含在外层循环的语句块内。
+    2. 内层 END_WHILE / END_FOR 与外层不能交叉。
+    3. BREAK 与 CONTINUE 只作用于最内层循环。
+    4. 需要跳出多层时，使用标志变量或 RETURN。
+    5. 嵌套层级由缩进体现，缩进规则见 1.3。
+
+  示例：
+    FOR (3)
+    BEGIN_FOR
+        FOR (3)
+        BEGIN_FOR
+            CALL PRINT("x") @
+        END_FOR
+    END_FOR
+
+11.9 循环与语句结束符
+  WHILE (条件)、BEGIN_WHILE、END_WHILE、
+  FOR (...)、BEGIN_FOR、END_FOR 均不跟 '@'。
+  块内普通语句必须跟 '@'。
+
+  正确：
+    WHILE (i < 10)
+    BEGIN_WHILE
+        i = i + 1 @
+    END_WHILE
+
+  错误：
+    WHILE (i < 10) @
+    BEGIN_WHILE
+        i = i + 1 @
+    END_WHILE
+
+11.10 循环相关错误
+  以下情况视为循环相关错误：
+    1. 缺少 END_WHILE 或 END_FOR。
+    2. BEGIN_WHILE / BEGIN_FOR 没有对应的头。
+    3. 循环条件不是 Bool。
+    4. FOR (次数) 的次数不是 Integer。
+    5. FOR 三段式缺少 '?' 或 '?' 数量不为 2。
+    6. BREAK 或 CONTINUE 出现在循环外。
+    7. 块头写了 '@'，或块内普通语句缺少 '@'。
+    8. 嵌套循环块交叉。
+    9. 缩进不一致。
+
+
+
+
+
+
+12. 关于编译
+
+本节定义 CSFC 的编译模型、编译选项、诊断信息与产物。CSFC 是静态编译语言，源代码在运行前编译为 *.exe 可执行文件。
+
+12.1 编译单元
+  编译单元是 CSFC 编译器一次处理的基本单位。
+
+  规则：
+    1. 一个编译单元对应一个源文件。
+    2. 编译单元以模块为单位组织，见第 13 节。
+    3. 每个可执行程序必须有一个 MAIN 函数，见 3.10。
+    4. 库模块不要求 MAIN。
+    5. 编译单元之间通过模块导入建立依赖。
+
+12.2 编译流程
+  CSFC 编译分为以下阶段：
+    1. 词法分析：源文件 → token 流，规则见第 1 节。
+    2. 语法分析：token 流 → 抽象语法树。
+    3. 语义分析：类型检查、作用域检查、常量检查。
+    4. 中间代码生成：抽象语法树 → 中间表示。
+    5. 目标代码生成：中间表示 → 目标代码。
+    6. 链接：合并目标文件与库，生成 *.exe。
+
+  规则：
+    1. 前一阶段失败则终止后续阶段。
+    2. 词法错误与语法错误必须报告行号与列号。
+    3. 语义错误必须报告相关类型与位置。
+    4. 不做额外优化；编译结果直接对应语义分析后的中间表示。
+
+12.3 编译选项
+  编译选项以 '--' 开头，写在编译命令或源文件顶部。
+
+  常用选项：
+    --unicode        允许 Unicode 字母用于标识符，见 1.5
+    --output <path>  指定输出 *.exe 路径
+    --target <name>  指定目标平台
+    --debug          生成调试信息
+    --warn <level>   警告级别，默认 1
+    --werror         把警告视为错误
+    --nowarning      不输出任何警告
+    --no-stdlib      不链接标准库
+    --check          只做检查，不生成 *.exe
+    --version        显示编译器版本
+
+  规则：
+    1. 未知选项视为编译错误。
+    2. 命令行选项优先于源文件指令。
+    3. 不提供优化级别选项；编译器不做额外优化。
+    4. --nowarning 只控制警告是否输出，不改变警告是否产生。
+    5. --werror 把所有警告视为错误，包括因 --nowarning 未输出的警告。
+    6. --nowarning 与 --werror 同时使用时：
+       警告不输出，但仍然会导致编译失败。
+
+12.4 编译指令
+
+
+
+
+
+
+
+被作者取消了
+
+
+
+
+
+
+12.5 诊断信息
+  编译诊断分为：
+    1. 错误：必须修复，编译失败。
+    2. 警告：不阻止编译，但提示潜在问题。
+    3. 提示：可选信息。
+
+  诊断格式建议：
+    文件名:行号:列号: 级别: 信息
+
+  示例：
+    main.csfc:10:5: error: 变量 x 未声明
+    main.csfc:12:1: warning: 读取未初始化变量
+
+  规则：
+    1. 错误必须报告位置。
+    2. 警告建议报告位置。
+    3. 诊断信息使用源文件的实际行号，注释跨行不改变行号，见 1.4。
+    4. --nowarning 开启时，不输出任何警告。
+    5. --werror 开启时，所有警告视为错误，包括未输出的警告。
+    6. --nowarning 与 --werror 同时使用时：
+       警告不输出，但仍按错误处理，编译失败。
+
+12.6 目标平台
+  目标平台由 --target 指定。
+
+  规则：
+    1. 未指定时使用宿主平台。
+    2. 目标平台影响 Integer、Decimal、Size_t 等类型的宽度与精度。
+    3. 跨平台编译需要目标平台的标准库支持。
+    4. 目标平台相关常量见第 6 节。
+
+12.7 编译产物
+  编译产物固定为 *.exe 可执行文件。
+
+  规则：
+    1. 默认输出名为源文件名去扩展名后加 .exe。
+    2. --output 可以指定输出路径。
+    3. --check 时不生成 *.exe。
+    4. 不生成其他产物类型。
+
+12.8 用户代码限制
+  编译阶段需要检查第 14 节的用户代码禁止规则。
+
+  规则：
+    1. USERCODE 不允许使用 BigInt 与 BigFloat。
+    2. USERCODE 不允许使用未定义行为相关的构造。
+    3. 违反禁止规则视为编译错误。
+
+12.9 编译相关错误
+  以下情况视为编译相关错误：
+    1. 未知编译选项。
+    2. 编译指令位置非法。
+    3. 词法、语法、语义错误。
+    4. 缺少 MAIN 且目标为可执行程序。
+    5. 目标平台不支持。
+    6. 输出路径不可写。
+    7. 违反用户代码禁止规则。
+    8. --werror 下出现警告，包括未输出的警告。
+
+
+
+
+
+13. 关于模块导入
+
+本节定义 CSFC 的模块导入机制。模块以源文件为单位，通过 IMPORT 关键字导入其他 .csfc 文件。导入后的模块符号按可见性规则使用。
+
+13.1 模块与源文件
+  规则：
+    1. 一个 .csfc 源文件对应一个模块。
+    2. 模块名默认是源文件名去掉 .csfc 后缀。
+    3. 模块可以包含变量、函数、常量、结构体定义。
+    4. 可执行模块必须包含 MAIN，见 3.10。
+    5. 库模块不要求 MAIN。
+
+13.2 导入语法
+  使用 IMPORT 关键字导入模块。
+
+  语法：
+    IMPORT 路径 @
+
+  示例：
+    IMPORT math.csfc @
+    IMPORT utils/string.csfc @
+    IMPORT ./local.csfc @
+    IMPORT ../lib/array.csfc @
+
+  规则：
+    1. IMPORT 是普通语句，必须以 '@' 结尾。
+    2. 路径必须带 .csfc 后缀。
+    3. 路径可以是相对路径或绝对路径。
+    4. 相对路径相对于当前源文件所在目录解析。
+    5. 导入语句必须位于模块顶层，不能写在函数或块内。
+    6. 同一个模块可以被多次导入，但只加载一次。
+
+13.3 导入路径规则
+  1. 路径使用 '/' 作为分隔符，跨平台由编译器转换。
+  2. 路径区分大小写，是否区分由文件系统决定。
+  3. 路径中不允许出现空段、'.' 段或 '..' 段以外的特殊段。
+  4. 路径不能指向目录。
+  5. 路径不能为空。
+  6. 不允许导入自身。
+
+  示例：
+    合法：IMPORT math.csfc @
+    合法：IMPORT ../lib/array.csfc @
+    不合法：IMPORT math @              $ 缺少 .csfc 后缀 $
+    不合法：IMPORT @                   $ 路径为空 $
+    不合法：IMPORT self.csfc @         $ 导入自身 $
+
+13.4 导入顺序与初始化
+  规则：
+    1. 导入按出现顺序解析。
+    2. 被导入模块的全局变量在导入时初始化。
+    3. 全局变量初始化顺序按依赖拓扑排序。
+    4. 若存在循环依赖，按 13.7 处理。
+    5. 导入语句之前的代码不能使用被导入模块的符号。
+
+13.5 符号可见性
+  规则：
+    1. 被导入模块的公开符号可以在当前模块中直接使用。
+    2. 公开符号包括：函数、常量、结构体、全局变量。
+    3. 以 '_' 开头的符号为模块私有，不对外公开。
+    4. 私有符号不能被其他模块引用。
+    5. 同名符号冲突时，必须使用模块名前缀限定。
+
+  示例：
+    IMPORT math.csfc @
+    VAL x Integer = CALL math.add(1, 2) @   $ 使用模块名前缀 $
+    VAL y Integer = CALL add(1, 2) @        $ 无冲突时可直接使用 $
+
+13.6 模块名前缀
+  语法：
+    模块名.符号名
+
+  规则：
+    1. 模块名默认是文件名去掉 .csfc。
+    2. 模块名规则同标识符，见 1.5。
+    3. 模块名不能与关键字冲突。
+    4. 模块名前缀用于消除同名冲突。
+    5. 模块名可以省略，前提是无冲突。
+
+  示例：
+    math.add
+    string.length
+    array.push
+
+13.7 循环导入
+  规则：
+    1. 允许模块之间互相导入，但必须能确定初始化顺序。
+    2. 若循环导入导致初始化顺序无法确定，视为编译错误。
+    3. 建议避免循环导入；需要时把公共部分拆成独立模块。
+    4. 循环导入的检测在语义分析阶段完成。
+
+13.8 重复导入
+  规则：
+    1. 同一模块多次导入只加载一次。
+    2. 重复导入不重复初始化全局变量。
+    3. 重复导入不产生额外符号副本。
+
+13.9 导入与编译
+  规则：
+    1. 导入的模块参与编译，见 12.1。
+    2. 导入路径必须能被编译器解析。
+    3. 缺失的导入文件视为编译错误。
+    4. 导入的文件必须通过词法、语法、语义检查。
+
+13.10 模块导入相关错误
+  以下情况视为模块导入相关错误：
+    1. 缺少 .csfc 后缀。
+    2. 路径为空或非法。
+    3. 导入自身。
+    4. 导入文件不存在。
+    5. IMPORT 写在函数或块内。
+    6. IMPORT 缺少 '@'。
+    7. 符号冲突且未使用模块名前缀。
+    8. 引用私有符号。
+    9. 循环导入导致初始化顺序无法确定。
+
+
+
+
+14. 关于异常
+
+本节定义 CSFC 的两种捕获机制：
+  1. try-catch：捕获运行时异常。
+  2. _TRY_-_CATCH_：捕获编译期错误，不能写在全局。
+
+14.1 try-catch
+  语法：
+    TRY
+    BEGIN_TRY
+        语句块
+    CATCH (异常类型 变量名)
+    BEGIN_CATCH
+        处理语句块
+    END_CATCH
+    END_TRY
+
+  规则：
+    1. TRY / BEGIN_TRY / CATCH / BEGIN_CATCH / END_CATCH / END_TRY 均不跟 '@'。
+    2. 块内普通语句必须以 '@' 结尾。
+    3. 语句块中抛出的运行时异常由 CATCH 捕获。
+    4. 异常类型必须匹配，或为父类型。
+    5. 可以有多个 CATCH，按顺序匹配。
+    6. 没有匹配的 CATCH 时，异常向上传播。
+    7. 可以有 FINALLY 块，用于清理，见 14.3。
+
+  示例：
+    TRY
+    BEGIN_TRY
+        VAL x Integer = (CALL divide(1, 0)) @
+    CATCH (DivideByZeroException e)
+    BEGIN_CATCH
+        CALL PRINT("除零错误") @
+    END_CATCH
+    END_TRY
+
+14.2 _TRY_-_CATCH_
+  语法：
+    _TRY_
+    BEGIN__TRY_
+        语句块
+    _CATCH_ (错误类型 变量名)
+    BEGIN__CATCH_
+        处理语句块
+    END__CATCH_
+    END__TRY_
+
+  规则：
+    1. _TRY_-_CATCH_ 捕获编译期错误，不是运行时异常。
+    2. 不能写在全局作用域，只能写在函数或块内。
+    3. 块内语句在编译阶段被检查；若产生指定类型的编译错误，则进入 _CATCH_ 块。
+    4. 错误类型包括：词法错误、语法错误、类型错误、范围错误等。
+    5. _CATCH_ 块本身也必须能通过编译。
+    6. _TRY_-_CATCH_ 不能捕获 _CATCH_ 块内部的编译错误。
+    7. 未匹配的编译错误仍然导致编译失败。
+
+  示例：
+    _TRY_
+    BEGIN__TRY_
+        VAL x Integer = "not a number" @   $ 类型错误 $
+    _CATCH_ (TypeError e)
+    BEGIN__CATCH_
+        CALL PRINT("类型错误: ") @
+        CALL PRINT(CALL e.message()) @
+    END__CATCH_
+    END__TRY_
+
+14.3 FINALLY
+  try-catch 可以带 FINALLY 块。
+
+  语法：
+    TRY
+    BEGIN_TRY
+        语句块
+    CATCH (异常类型 变量名)
+    BEGIN_CATCH
+        处理语句块
+    END_CATCH
+    FINALLY
+    BEGIN_FINALLY
+        清理语句块
+    END_FINALLY
+    END_TRY
+
+  规则：
+    1. FINALLY 块无论是否发生异常都会执行。
+    2. FINALLY 块不捕获异常，只做清理。
+    3. FINALLY 块中的 RETURN 会覆盖之前的返回值，建议避免。
+
+14.4 抛出异常
+  使用 THROW 抛出运行时异常。
+
+  语法：
+    THROW 异常对象 @
+
+  规则：
+    1. THROW 是普通语句，必须以 '@' 结尾。
+    2. 异常对象必须是异常类型或派生类型。
+    3. 未捕获的异常导致程序终止。
+    4. 标准异常类型见第 9 节标准库。
+
+  示例：
+    THROW DivideByZeroException("除数为 0") @
+
+14.5 异常类型
+  规则：
+    1. 异常类型使用结构体或类定义，见第 16 节。
+    2. 标准异常类型由标准库提供。
+    3. 异常类型必须可复制或可移动。
+    4. 异常对象至少包含 message() 方法。
+
+14.6 作用域限制
+  规则：
+    1. try-catch 可以写在函数、块、全局初始化中。
+    2. _TRY_-_CATCH_ 只能写在函数或块内，不能写在全局。
+    3. _TRY_-_CATCH_ 不能嵌套在另一个 _TRY_-_CATCH_ 的 _CATCH_ 块内。
+    4. try-catch 可以嵌套，按最内层匹配。
+
+14.7 异常与编译错误捕获相关错误
+  以下情况视为相关错误：
+    1. TRY 缺少 END_TRY。
+    2. CATCH 没有对应的 TRY。
+    3. _TRY_-_CATCH_ 写在全局。
+    4. _CATCH_ 没有对应的 _TRY_。
+    5. THROW 的对象不是异常类型。
+    6. FINALLY 块中出现非法 RETURN。
+    7. 异常类型不匹配且无匹配 CATCH。
+
+
+
+
+
+
+
+15. 关于用户代码禁止
+
+本节定义 USERCODE 中不允许使用的构造、类型与行为。违反禁止规则的代码视为编译错误，编译器在第 12.8 节检查。
+
+15.1 USERCODE 范围
+  USERCODE 指用户编写的 CSFC 源代码。
+  标准库、编译器内部实现、运行时不属于 USERCODE。
+  用户代码禁止规则只约束 USERCODE。
+
+15.2 禁止使用 BigInt 与 BigFloat
+  规则：
+    1. USERCODE 不允许使用 BigInt。
+    2. USERCODE 不允许使用 BigFloat。
+    3. USERCODE 使用 Integer 与 Decimal 外部接口，见第 5 节。
+    4. 违反本条视为编译错误。
+
+15.3 禁止依赖未定义行为
+  规则：
+    1. 不允许依赖 junk value 的具体值，见 2.9。
+    2. 不允许依赖整数溢出的具体结果，见 7.3。
+    3. 不允许依赖移位超过位宽的结果，见 7.5。
+    4. 不允许依赖未初始化内存的内容。
+    5. 违反本条视为编译错误或运行时错误，由实现定义。
+
+15.4 禁止越界访问
+  规则：
+    1. 不允许数组下标越界，见 9.9。
+    2. 不允许指针越界解引用，见第 17 节。
+    3. 不允许访问已释放内存，见第 18 节。
+    4. 违反本条视为运行时错误。
+
+15.5 禁止未声明或未定义符号
+  规则：
+    1. 不允许使用未声明的变量、函数、类型。
+    2. 不允许调用未定义的函数。
+    3. 不允许引用不存在的模块，见第 13 节。
+    4. 违反本条视为编译错误。
+
+15.6 禁止类型违规
+  规则：
+    1. 不允许把不兼容类型隐式转换，见 5.9。
+    2. 不允许把 Integer 变量赋值为 String。
+    3. 不允许对常量赋值，见 6.1。
+    4. 不允许使用未定义类型。
+    5. 违反本条视为编译错误。
+
+15.7 禁止破坏作用域
+  规则：
+    1. 不允许在块外访问块内变量，见 2.4。
+    2. 不允许引用私有模块符号，见 13.5。
+    3. 不允许在全局使用 _TRY_-_CATCH_，见 14.6。
+    4. 违反本条视为编译错误。
+
+15.8 禁止文件与系统滥用
+  规则：
+    1. 不允许对已关闭文件读写，见第 8 节。
+    2. 不允许以只读模式写入，见第 8 节。
+    3. 不允许无权限访问系统资源。
+    4. 违反本条视为运行时错误。
+
+15.9 禁止违反编译限制
+  规则：
+    1. 不允许使用未知编译选项，见 12.3。
+    2. 不允许在非法位置写编译指令，见 12.4。
+    3. 不允许缺少 MAIN 却生成 *.exe，见 12.7。
+    4. 违反本条视为编译错误。
+
+15.10 用户代码禁止相关错误
+  以下情况视为用户代码禁止相关错误：
+    1. 使用 BigInt 或 BigFloat。
+    2. 依赖未定义行为。
+    3. 越界访问数组、指针或已释放内存。
+    4. 使用未声明或未定义符号。
+    5. 类型违规。
+    6. 破坏作用域。
+    7. 文件与系统滥用。
+    8. 违反编译限制。
+
+
+
+
+
+
+
+
+16. 关于结构体
+
+本节定义 CSFC 的结构体。结构体用于把多个字段组合成一个复合类型。结构体名首字母大写，字段名规则同变量名。
+
+16.1 结构体定义
+  使用 BEGIN_STRUCT / END_STRUCT 定义结构体。
+
+  语法：
+    STRUCT 结构体名
+    BEGIN_STRUCT
+        字段定义
+        成员函数定义
+    END_STRUCT
+
+  规则：
+    1. STRUCT 头不跟 '@'。
+    2. BEGIN_STRUCT 与 END_STRUCT 不跟 '@'。
+    3. 结构体名规则同标识符，见 1.5，首字母大写。
+    4. 结构体名不能与已有类型、变量、函数重名。
+    5. 结构体可以包含字段和成员函数。
+    6. 结构体不能嵌套定义结构体。
+
+  示例：
+    STRUCT Point
+    BEGIN_STRUCT
+        VAL x Integer @
+        VAL y Integer @
+    END_STRUCT
+
+16.2 字段定义
+  字段使用 VAL 定义，规则同变量声明，见 2.1。
+
+  语法：
+    VAL 字段名 类型 @
+    VAL 字段名 类型 = 默认值 @
+
+  规则：
+    1. 字段名规则同变量名。
+    2. 字段类型可以是基础类型、文本类型、复合类型、其他结构体。
+    3. 字段可以有默认值；默认值必须是编译期常量。
+    4. 字段不能是 NO_RETURN_TYPE 或 Auto。
+    5. 字段不能是函数类型。
+    6. 同一结构体内字段名不能重复。
+    7. 字段定义以 '@' 结尾。
+
+  示例：
+    VAL x Integer = 0 @
+    VAL y Integer = 0 @
+    VAL name String = "" @
+
+16.3 结构体实例
+  结构体实例通过类型名声明。
+
+  语法：
+    VAL 变量名 结构体名 @
+    VAL 变量名 结构体名 = 初始化表达式 @
+
+  示例：
+    VAL p Point @
+    VAL q Point = CALL Point.new(1, 2) @
+
+  规则：
+    1. 结构体实例的字段访问使用 '.'。
+    2. 未初始化的结构体字段为 junk value，见 2.9。
+    3. 结构体实例可以赋值给同类型变量。
+    4. 不同结构体类型之间不能直接赋值。
+
+16.4 字段访问与赋值
+  语法：
+    实例名.字段名
+    实例名.字段名 = 值 @
+
+  规则：
+    1. 字段访问返回字段值。
+    2. 字段赋值规则同变量赋值，见 2.3。
+    3. 字段名必须存在于结构体中。
+    4. 字段访问不能越界或访问不存在字段。
+
+  示例：
+    p.x = 1 @
+    p.y = 2 @
+    VAL sum Integer = p.x + p.y @
+
+16.5 结构体成员函数
+  结构体可以定义成员函数，成员函数规则见第 18 节。
+
+  语法：
+    FUNCTION 返回类型 方法名 ARG(参数列表)
+    BEGIN_FUNCTION
+        函数体
+    END_FUNCTION
+
+  规则：
+    1. 成员函数定义在 BEGIN_STRUCT 与 END_STRUCT 之间。
+    2. 成员函数可以访问当前实例的字段。
+    3. 成员函数通过 实例名.方法名(...) 调用。
+    4. 成员函数不能与字段重名。
+    5. 成员函数规则详见第 18 节。
+
+  示例：
+    STRUCT Point
+    BEGIN_STRUCT
+        VAL x Integer @
+        VAL y Integer @
+
+        FUNCTION Integer sum ARG(NO_ARGS)
+        BEGIN_FUNCTION
+            RETURN x + y @
+        END_FUNCTION
+    END_STRUCT
+
+16.6 结构体初始化
+  结构体可以使用构造函数初始化。
+
+  语法：
+    CALL 结构体名.new(参数列表)
+
+  规则：
+    1. new 是结构体的隐式构造函数。
+    2. 参数按字段声明顺序匹配。
+    3. 未提供的字段使用默认值；无默认值的字段为 junk value。
+    4. 构造函数返回结构体实例。
+    5. 也可以逐字段赋值初始化。
+
+  示例：
+    VAL p Point = CALL Point.new(1, 2) @
+    VAL q Point @
+    q.x = 1 @
+    q.y = 2 @
+
+16.7 结构体与 ARRAY
+  结构体可以作为数组元素。
+
+  语法：
+    结构体名(ARRAY)
+
+  规则：
+    1. ARRAY 使用 1-based 索引：第一个元素下标为 1，最后一个为 length。
+    2. 数组元素类型必须一致。
+    3. 结构体数组的字段访问通过元素下标。
+    4. 数组下标越界视为运行时错误。
+
+  示例：
+    VAL points Point(ARRAY) = CALL ARRAY_NEW(3) @
+    CALL ARRAY_SET(points, 1, p) @
+    VAL first Point = CALL ARRAY_GET(points, 1) @
+    CALL PRINT(first.x) @
+
+16.8 结构体嵌套
+  结构体字段可以是其他结构体。
+
+  示例：
+    STRUCT Line
+    BEGIN_STRUCT
+        VAL start Point @
+        VAL end Point @
+    END_STRUCT
+
+  规则：
+    1. 嵌套结构体字段通过多级 '.' 访问。
+    2. 嵌套结构体不能形成循环包含。
+    3. 循环包含视为编译错误。
+
+  示例：
+    VAL l Line @
+    l.start.x = 0 @
+    l.end.x = 10 @
+
+16.9 结构体与指针
+  结构体指针通过 PTR_TO 访问。
+
+  语法：
+    PTR_TO(指针).字段名
+
+  规则：
+    1. 结构体指针类型写作 结构体名(PTR)。
+    2. 通过 PTR_TO 访问指针指向的结构体。
+    3. 对 NULL 或悬空指针使用 PTR_TO 视为错误，见第 17 节。
+
+  示例：
+    VAL p Point(PTR) = ADDR q @
+    CALL PTR_TO(p).x = 10 @
+    VAL v Integer = CALL PTR_TO(p).x @
+
+16.10 结构体相关错误
+  以下情况视为结构体相关错误：
+    1. 缺少 BEGIN_STRUCT 或 END_STRUCT。
+    2. 结构体名与已有符号重名。
+    3. 字段名重复。
+    4. 字段类型非法，如 NO_RETURN_TYPE、Auto。
+    5. 访问不存在的字段。
+    6. 成员函数与字段重名。
+    7. 结构体循环包含。
+    8. 不同结构体类型直接赋值。
+    9. 结构体数组下标越界。
+    10. 对 NULL 或悬空结构体指针使用 PTR_TO。
+
+
+
+
+
+
+
+
+17. 关于指针
+
+本节定义 CSFC 的指针类型与指针操作。指针保存变量的地址，通过解引用访问目标。指针结构体类型通过 PTR_TO 访问。
+
+17.1 指针类型
+  指针类型写作：
+    类型名(PTR)
+
+  示例：
+    Integer(PTR)
+    String(PTR)
+    Point(PTR)
+
+  规则：
+    1. 指针类型由“目标类型 + (PTR)”组成。
+    2. 指针只能指向同类型对象。
+    3. 不允许指向 NO_RETURN_TYPE 或 Auto。
+    4. 指针可以为 NULL，表示不指向任何对象。
+    5. 指针结构体类型通过 PTR_TO 访问，见 17.2。
+
+17.2 PTR_TO
+  指针结构体类型通过 PTR_TO 访问。
+
+  语法：
+    PTR_TO(指针)
+
+  规则：
+    1. PTR_TO 返回指针指向的对象。
+    2. 对 NULL 使用 PTR_TO 视为运行时错误。
+    3. 对已释放对象使用 PTR_TO 视为未定义行为，见第 15.4 节。
+    4. PTR_TO 的结果可以继续访问字段或调用成员函数。
+
+  示例：
+    VAL p Point(PTR) = CALL Point.new(1, 2) @
+    CALL PTR_TO(p).x = 1 @
+    VAL v Integer = CALL PTR_TO(p).x @
+
+17.3 取地址
+  使用 ADDR 取得变量地址。
+
+  语法：
+    ADDR 变量名
+
+  示例：
+    VAL x Integer = 10 @
+    VAL p Integer(PTR) = ADDR x @
+
+  规则：
+    1. ADDR 只能作用于已声明的变量或字段。
+    2. ADDR 不能作用于常量、字面量、临时值。
+    3. ADDR 的结果类型是 目标类型(PTR)。
+    4. ADDR 不转移所有权。
+
+17.4 解引用
+  使用 PTR_TO 解引用指针。
+
+  语法：
+    PTR_TO(指针)
+
+  示例：
+    VAL v Integer = PTR_TO(p) @
+    PTR_TO(p) = 20 @
+
+  规则：
+    1. PTR_TO 是普通表达式，可以出现在赋值左侧。
+    2. 对 NULL 解引用是运行时错误。
+    3. 对悬空指针解引用是未定义行为。
+    4. 解引用结果类型为指针的目标类型。
+
+17.5 指针比较
+  规则：
+    1. 指针可以与 NULL 比较：p == NULL、p != NULL。
+    2. 同类型指针可以比较相等或不等。
+    3. 不允许不同类型指针直接比较。
+    4. 指针大小比较无意义，不提供。
+
+  示例：
+    IF (p != NULL)
+    BEGIN_IF
+        CALL PRINT(PTR_TO(p)) @
+    END_IF
+
+17.6 指针与结构体
+  规则：
+    1. 结构体指针通过 PTR_TO 访问字段。
+    2. 结构体指针可以指向结构体实例。
+    3. 结构体指针作为参数时，不复制整个结构体。
+    4. 结构体指针的成员函数调用通过 PTR_TO 访问。
+
+  示例：
+    STRUCT Point
+    BEGIN_STRUCT
+        VAL x Integer @
+        VAL y Integer @
+    END_STRUCT
+
+    VAL p Point(PTR) = CALL Point.new(1, 2) @
+    CALL PTR_TO(p).x = 10 @
+    VAL v Integer = CALL PTR_TO(p).x @
+
+17.7 指针与 ARRAY
+  规则：
+    1. 数组元素可以取地址。
+    2. ARRAY 使用 1-based 索引，见第 5.6 节与第 19 节。
+    3. 数组元素指针在数组生命周期内有效。
+    4. 数组重新分配后，旧指针可能失效。
+
+  示例：
+    VAL arr Integer(ARRAY) = CALL ARRAY_NEW(3) @
+    VAL p Integer(PTR) = ADDR arr[1] @
+
+17.8 空指针与悬空指针
+  规则：
+    1. NULL 表示空指针。
+    2. 对 NULL 解引用是运行时错误。
+    3. 悬空指针指向已释放或已失效对象，解引用是未定义行为。
+    4. 建议释放对象后将指针置为 NULL。
+
+  示例：
+    p = NULL @
+
+17.9 指针相关错误
+  以下情况视为指针相关错误：
+    1. 指针类型格式错误。
+    2. 对 NULL 使用 PTR_TO。
+    3. 对悬空指针使用 PTR_TO。
+    4. 不同类型指针直接比较。
+    5. 对常量、字面量、临时值使用 ADDR。
+    6. 指针指向 NO_RETURN_TYPE 或 Auto。
+    7. 数组元素指针越界。
+
+
+
+
+
+18. 关于内存分配
+
+本节定义 CSFC 的内存分配与释放规则。CSFC 提供堆内存分配、释放与查询接口，并规定生命周期与错误处理。
+
+18.1 内存区域
+  CSFC 程序使用以下内存区域：
+    1. 栈：函数局部变量、参数、临时值。
+    2. 堆：通过 ALLOC 分配，通过 FREE 释放。
+    3. 静态区：全局变量、常量、字符串字面量。
+
+  规则：
+    1. 栈内存由函数调用自动管理。
+    2. 堆内存由程序员显式管理。
+    3. 静态区内存在程序生命周期内有效。
+
+18.2 堆内存分配
+  使用 ALLOC 分配堆内存。
+
+  语法：
+    ALLOC 字节数
+
+  示例：
+    VAL p Integer(PTR) = ALLOC 4 @
+
+  规则：
+    1. 字节数必须是 Integer 表达式，且大于 0。
+    2. 分配失败返回 NULL。
+    3. 分配的内存未初始化，内容为 junk value。
+    4. 分配的内存按字节对齐，具体对齐由实现定义。
+    5. ALLOC 的结果类型为 目标类型(PTR)，由上下文决定。
+    6. 分配 0 字节的行为由实现定义，建议返回 NULL。
+
+18.3 类型化分配
+  使用 ALLOC 类型化分配更安全。
+
+  语法：
+    ALLOC 类型名
+
+  示例：
+    VAL p Integer(PTR) = ALLOC Integer @
+    VAL q Point(PTR) = ALLOC Point @
+
+  规则：
+    1. 类型化分配按类型大小分配内存。
+    2. 返回对应类型的指针。
+    3. 分配的内存未初始化。
+    4. 结构体类型化分配后，字段为 junk value。
+
+18.4 释放内存
+  使用 FREE 释放堆内存。
+
+  语法：
+    FREE 指针 @
+
+  示例：
+    FREE p @
+    p = NULL @
+
+  规则：
+    1. FREE 是普通语句，必须以 '@' 结尾。
+    2. FREE 只接受堆指针。
+    3. 对 NULL 使用 FREE 是安全的，不执行任何操作。
+    4. 重复释放同一指针是未定义行为。
+    5. 释放后指针成为悬空指针，建议置为 NULL。
+    6. 释放栈指针或静态区指针是未定义行为。
+
+18.5 重新分配
+  使用 REALLOC 调整已分配内存大小。
+
+  语法：
+    REALLOC 指针, 新字节数
+
+  示例：
+    p = REALLOC p, 8 @
+
+  规则：
+    1. 新字节数必须大于 0。
+    2. 返回新指针；失败返回 NULL，原内存保持不变。
+    3. 成功时旧指针失效。
+    4. 新内存中超出原大小的部分未初始化。
+    5. 对 NULL 使用 REALLOC 等价于 ALLOC。
+
+18.6 内存查询
+  MEM_SIZE(指针) -> Integer
+    返回分配块大小。
+  MEM_IS_NULL(指针) -> Bool
+    判断是否为空指针。
+  MEM_ZERO(指针, 字节数) -> NO_RETURN_TYPE
+    将内存清零。
+
+  示例：
+    VAL sz Integer = CALL MEM_SIZE(p) @
+    CALL MEM_ZERO(p, sz) @
+
+18.7 生命周期
+  规则：
+    1. 堆内存从 ALLOC 成功开始，到 FREE 结束。
+    2. 释放后访问是未定义行为。
+    3. 函数返回后，局部变量地址失效，不能返回局部变量指针。
+    4. 全局变量与静态区内存在程序运行期间有效。
+    5. 字符串字面量在程序运行期间有效。
+
+  示例：
+    $ 错误：返回局部变量地址 $
+    FUNCTION Integer(PTR) bad ARG(NO_ARGS)
+    BEGIN_FUNCTION
+        VAL x Integer = 1 @
+        RETURN ADDR x @
+    END_FUNCTION
+
+18.8 内存与 ARRAY
+  规则：
+    1. ARRAY 使用 1-based 索引，见第 5.6 节与第 19 节。
+    2. 数组元素可以分配在堆上。
+    3. 数组重新分配后，旧元素指针可能失效。
+    4. 数组下标越界视为运行时错误。
+
+  示例：
+    VAL arr Integer(ARRAY) = CALL ARRAY_NEW(10) @
+    VAL p Integer(PTR) = ADDR arr[1] @
+
+18.9 内存分配相关错误
+  以下情况视为内存分配相关错误：
+    1. ALLOC 字节数为 0 或负数。
+    2. 分配失败未检查 NULL。
+    3. FREE 非堆指针。
+    4. 重复释放同一指针。
+    5. 释放后继续访问。
+    6. REALLOC 新大小为 0 或负数。
+    7. 返回局部变量地址。
+    8. 数组下标越界。
+
+
+
+
+19. 关于其他
+
+本节收纳前面章节未单独成节的内容，包括 ARRAY 关键字、Size_t、Int<...>、编码与 Unicode 细节、未定义行为总表与兼容性说明。
+
+19.1 ARRAY 关键字
+  ARRAY 是数组类型构造符，不是独立类型。
+
+  用法：
+    类型名(ARRAY)
+
+  示例：
+    Integer(ARRAY)
+    Str(ARRAY)
+    String(ARRAY)
+    Point(ARRAY)
+
+  规则：
+    1. ARRAY 使用 1-based 索引：第一个元素下标为 1，最后一个为 length。
+    2. 下标为 0、负数或大于 length 均视为越界。
+    3. 数组下标越界视为运行时错误。
+    4. 数组元素类型必须一致。
+    5. 数组相关函数见第 9.9 节。
+    6. 数组可以作为函数参数与返回值。
+    7. 数组可以作为结构体字段。
+
+19.2 Size_t
+  Size_t 是无符号大小类型，用于表示长度、下标、字节数。
+
+  规则：
+    1. Size_t 的范围为 [0, SIZE_MAX]。
+    2. SIZE_MAX 见第 6.5 节。
+    3. Size_t 不能表示负数。
+    4. Size_t 与 Integer 之间转换必须显式进行。
+    5. Size_t 常用于 ARRAY 长度与内存大小。
+
+  示例：
+    VAL n Size_t = 10 @
+    VAL arr Integer(ARRAY) = CALL ARRAY_NEW(n) @
+
+19.3 Int<Max, Min>
+  Int<Max, Min> 是带范围约束的整数类型。
+
+  语法：
+    Int<Max = 最大值, Min = 最小值>
+
+  示例：
+    Int<Max = INT32_MAX, Min = -INT32_MAX - 1>
+    Int<Max = INT256_MAX, Min = 0>
+
+  规则：
+    1. Max 与 Min 必须是编译期常量。
+    2. Min 必须小于等于 Max。
+    3. 赋值超出范围视为运行时错误或编译错误，由实现定义。
+    4. Int<...> 与 Integer 之间转换必须显式进行。
+    5. Int<...> 的底层表示由实现定义。
+
+19.4 编码与 Unicode
+  规则：
+    1. 源文件默认 UTF-8，见 1.1。
+    2. String 默认 UTF8，见 5.3。
+    3. UTF8 / UTF16 / UTF32 / ASCII_Str 是明确编码的文本类型，见 5.4。
+    4. --unicode 开启后，Unicode 字母可用于标识符，见 1.5。
+    5. UNICODE_MAX 为 0x10FFFF，见第 6.8 节。
+    6. 编码转换使用成员函数 toUTF8 / toUTF16 / toUTF32 / toASCII / toEncoding。
+    7. 非法编码序列在解码时视为错误，由实现定义。
+
+19.5 程序入口补充
+  规则：
+    1. 可执行程序必须有 MAIN，见 3.10。
+    2. MAIN 返回 Integer，作为进程退出码。
+    3. 库模块不要求 MAIN。
+    4. 一个模块只能有一个 MAIN。
+    5. MAIN 由运行时调用，不需要用户显式 CALL。
+
+19.6 未定义行为总表
+  以下行为属于未定义行为，程序不应依赖其结果：
+    1. 读取未初始化变量的 junk value，见 2.9。
+    2. 整数溢出，见 7.3。
+    3. 移位超过位宽，见 7.5。
+    4. 解引用 NULL 或悬空指针，见 17.8。
+    5. 释放非堆指针或重复释放，见 18.4。
+    6. 释放后继续访问，见 18.7。
+    7. 返回局部变量地址，见 18.7。
+    8. 数组下标越界，见 19.1。
+    9. 依赖未定义行为进行优化或判断。
+
+19.7 实现定义行为
+  以下行为由实现定义，文档必须说明：
+    1. Integer 与 Decimal 的宽度与精度。
+    2. SIZE_MAX、TEXT_MAX、STR_MAX 的具体值。
+    3. 整数溢出的具体结果。
+    4. 分配 0 字节的返回值。
+    5. 对齐规则。
+    6. 编码转换失败的处理方式。
+    7. 文件打开失败的处理方式。
+
+19.8 兼容性说明
+  规则：
+    1. CSFC 不保证与 C/C++ 源码级兼容。
+    2. CSFC 不保证与任何其他语言二进制兼容。
+    3. 标准库函数命名与语义以本手册为准。
+    4. 实现可以扩展标准库，但不得改变本手册规定的语义。
+    5. 实现可以增加编译选项，但不得改变已有选项语义。
+
+19.9 其他相关错误
+  以下情况视为其他相关错误：
+    1. ARRAY 下标越界。
+    2. Size_t 赋值为负数。
+    3. Int<...> 赋值超出范围。
+    4. 非法编码序列。
+    5. 缺少 MAIN 却生成可执行程序。
+    6. 依赖未定义行为。
+
+
+
+
+20.作者
+20.1 作者
+  姓名：小胡爱编程
+  角色：CSFC 语言设计者、手册作者、实现维护者
+  Bilibili 用户名：小胡爱编程
+  Bilibili 主页：https://space.bilibili.com/3706963179342200
+
+20.2 AI 辅助说明
+  本项目由 AI 辅助完成。
+  AI 参与了设计讨论、语法评审、手册整理与示例检查。
+  最终设计决策与内容责任由作者承担。
+
+20.3 项目信息
+  语言名称：CleanScriptForCoding
+  简称：CSFC
+
+  文档版本：v0.1
+  文档状态：定稿
+  首次发布：2026.11.27
+
+
+
+
+
+
+21. 附录
+
+本附录汇总 CSFC 手册中的常量、成员函数、标准库函数、关键字、语法速查、错误码、术语、示例与语言对照。
+
+附录 A. 常量总表
+  整数上限常量
+    INT8_MAX    127
+    INT16_MAX   32767
+    INT32_MAX   2147483647
+    INT64_MAX   9223372036854775807
+    INT128_MAX  2^127 - 1
+    INT256_MAX  2^255 - 1
+    INT512_MAX  2^511 - 1
+
+  整数下限常量
+    INT8_MIN    -128
+    INT16_MIN   -32768
+    INT32_MIN   -2147483648
+    INT64_MIN   -9223372036854775808
+    INT128_MIN  -2^127
+    INT256_MIN  -2^255
+    INT512_MIN  -2^511
+
+  无符号整数上限常量
+    UINT8_MAX    255
+    UINT16_MAX   65535
+    UINT32_MAX   4294967295
+    UINT64_MAX   18446744073709551615
+    UINT128_MAX  2^128 - 1
+    UINT256_MAX  2^256 - 1
+    UINT512_MAX  2^512 - 1
+
+  文本与大小常量
+    TEXT_MAX     文本最大长度
+    STR_MAX      字符串最大长度
+    SIZE_MAX     无符号大小类型最大值
+    SSIZE_MAX    有符号大小类型最大值
+    PTRDIFF_MAX  指针差值最大值
+    PTRDIFF_MIN  指针差值最小值
+
+  浮点常量
+    FLT_MAX       单精度浮点数最大值
+    FLT_MIN       单精度浮点数最小正正规值
+    DBL_MAX       双精度浮点数最大值
+    DBL_MIN       双精度浮点数最小正正规值
+    LDBL_MAX      长双精度浮点数最大值
+    LDBL_MIN      长双精度浮点数最小正正规值
+    FLT_EPSILON   单精度机器 epsilon
+    DBL_EPSILON   双精度机器 epsilon
+    INFINITY      无穷大
+    NAN           非数
+
+  数学常量
+    PI       圆周率 π ≈ 3.141592653589793
+    E        自然常数 e ≈ 2.718281828459045
+    TAU      2π ≈ 6.283185307179586
+    PHI      黄金比例 φ ≈ 1.618033988749895
+    SQRT2    √2 ≈ 1.4142135623730951
+    SQRT3    √3 ≈ 1.7320508075688772
+    LN2      ln 2 ≈ 0.6931471805599453
+    LN10     ln 10 ≈ 2.302585092994046
+    LOG2E    log2 e ≈ 1.4426950408889634
+    LOG10E   log10 e ≈ 0.4342944819032518
+
+  字符与编码常量
+    CHAR_MAX              字符类型最大值
+    CHAR_MIN              字符类型最小值
+    UCHAR_MAX             无符号字符最大值
+    ASCII_MAX             127
+    ASCII_MIN             0
+    UTF8_MAX_BYTES        UTF-8 单字符最大字节数，通常为 4
+    UTF16_MAX_CODE_UNITS  UTF-16 单字符最大码元数，通常为 2
+    UNICODE_MAX           Unicode 最大码点，0x10FFFF
+
+附录 B. 类型成员函数总表
+  String
+    length(), isEmpty(), charAt(index), substring(start, end),
+    concat(other), equals(other), compare(other), indexOf(sub),
+    contains(sub), startsWith(prefix), endsWith(suffix),
+    replace(old, new), split(sep), trim(), toUpperCase(),
+    toLowerCase(), toCharArray(), toBytes(encoding)
+
+  Character
+    codePoint(), isLetter(), isDigit(), isWhitespace(),
+    isUpperCase(), isLowerCase(), toUpperCase(), toLowerCase(),
+    toString()
+
+  Char
+    继承 Character 的全部成员函数
+
+  UTF8
+    byteLength(), charLength(), isValid(), decode(), encode(str),
+    sliceBytes(start, end), toUTF16(), toUTF32(), toASCII()
+
+  UTF16
+    byteLength(), codeUnitLength(), charLength(), isValid(),
+    decode(), encode(str), toUTF8(), toUTF32(), handleSurrogate()
+
+  UTF32
+    byteLength(), codePointLength(), charLength(), isValid(),
+    decode(), encode(str), toUTF8(), toUTF16(), codePointAt(index)
+
+  ASCII_Str
+    length(), isEmpty(), isValid(), charAt(index),
+    substring(start, end), toBytes(), fromBytes(bytes),
+    toUTF8(), toUpperCase(), toLowerCase(), compare(other)
+
+  Text<Max, Min>
+    length(), maxLength(), minLength(), isEmpty(), isValidLength(),
+    append(text), concat(other), substring(start, end),
+    truncate(maxLen), padEnd(len, ch), padStart(len, ch), toStr()
+
+  Str<Max, Min>
+    length(), maxLength(), minLength(), isEmpty(), isValidLength(),
+    charAt(index), substring(start, end), append(str), concat(other),
+    truncate(maxLen), replace(old, new), split(sep), trim(), toString()
+
+  String<Encoding>
+    encoding(), byteLength(), charLength(), isValid(), decode(),
+    encode(str), toEncoding(targetEncoding), toUTF8(), toUTF16(),
+    toUTF32(), toASCII()
+
+  Text<Encoding, Max>
+    encoding(), maxLength(), length(), byteLength(), isEmpty(),
+    isValidLength(), isValidEncoding(), append(text), concat(other),
+    truncate(maxLen), truncateBytes(maxBytes),
+    toEncoding(targetEncoding), toStr(), validate()
+
+  Regex
+    pattern(), test(text), match(text), matchAll(text),
+    replace(text, replacement), replaceAll(text, replacement),
+    split(text), groups(), flags(), isValid(), compile()
+
+  FormatString
+    format(args), placeholders(), placeholderCount(),
+    validateArgs(args), escape(), unescape(), toString(), toRegex()
+
+附录 C. 标准库函数总表
+  输入输出
+    INPUT(PROMPT), PRINT(STR, END, BEGIN, STEP), PRINTLN(STR),
+    EPRINT(STR)
+
+  字符串
+    CONCAT, LENGTH, SUBSTR, INDEXOF, CONTAINS, STARTSWITH,
+    ENDSWITH, REPLACE, SPLIT, TRIM, UPPER, LOWER, TO_CHAR_ARRAY
+
+  数学
+    ABS, SQRT, POW, ROUND, FLOOR, CEIL, TRUNC, MIN, MAX, CLAMP,
+    GCD, LCM, PERM, COMB, FACTORIAL, DMOD
+
+  正则
+    MATCH, FIND, FINDALL, REPLACE_REGEX, SPLIT_REGEX,
+    COMPILE_REGEX
+
+  格式化
+    FORMAT, FORMAT_STRING
+
+  类型转换
+    TO_INTEGER, TO_DECIMAL, TO_STRING, TO_BOOL, CAST
+
+  系统与时间
+    NOW, TIME, SLEEP, EXIT, GETENV, SETENV
+
+  随机数
+    RANDOM, RANDINT, SEED
+
+  数组
+    ARRAY_NEW, ARRAY_LENGTH, ARRAY_GET, ARRAY_SET, ARRAY_PUSH,
+    ARRAY_POP, ARRAY_INSERT, ARRAY_REMOVE, ARRAY_SLICE
+
+  文件
+    FILE.open, FILE.close, FILE.read, FILE.readAll,
+    FILE.readLine, FILE.readByte, FILE.eof, FILE.write,
+    FILE.writeLine, FILE.flush, FILE.seek, FILE.tell,
+    FILE.size, FILE.exists, FILE.remove, FILE.rename,
+    FILE.copy, FILE.isFile, FILE.isDir, FILE.error, FILE.errno
+
+  内存
+    ALLOC, FREE, REALLOC, MEM_SIZE, MEM_IS_NULL, MEM_ZERO
+
+附录 D. 关键字总表
+  VAL
+  FUNCTION
+  BEGIN_FUNCTION
+  END_FUNCTION
+  RETURN
+  CALL
+  ARG
+  NO_ARGS
+  NO_RETURN_TYPE
+  Auto
+  MAIN
+  ARRAY
+  TRUE
+  FALSE
+  NULL
+  IF
+  ELSE
+  ELIF
+  BEGIN_IF
+  BEGIN_ELSE
+  BEGIN_ELIF
+  END_ELSE
+  END_IF
+  WHILE
+  BEGIN_WHILE
+  END_WHILE
+  FOR
+  BEGIN_FOR
+  END_FOR
+  BREAK
+  CONTINUE
+  STRUCT
+  BEGIN_STRUCT
+  END_STRUCT
+  IMPORT
+  TRY
+  BEGIN_TRY
+  CATCH
+  BEGIN_CATCH
+  END_CATCH
+  FINALLY
+  BEGIN_FINALLY
+  END_FINALLY
+  END_TRY
+  THROW
+  _TRY_
+  _CATCH_
+  BEGIN__TRY_
+  END__TRY_
+  BEGIN__CATCH_
+  END__CATCH_
+  OPERATOR
+  PTR_TO
+  ALLOC
+  FREE
+  REALLOC
+
+附录 E. 语法速查
+  变量
+    VAL 变量名 类型 @
+    VAL 变量名 类型 = 初始值 @
+    变量名 = 值 @
+
+  函数
+    FUNCTION 返回类型 函数名 ARG(参数列表)
+    BEGIN_FUNCTION
+        函数体
+    END_FUNCTION
+
+    CALL 函数名(参数列表) @
+    (CALL 函数名(参数列表))
+    FUNCTION_ 别名 = 原函数名 @
+
+  条件
+    IF (条件)
+    BEGIN_IF
+        语句块
+    ELSE
+    BEGIN_ELSE
+        语句块
+    END_ELSE
+    END_IF
+
+  循环
+    WHILE (条件)
+    BEGIN_WHILE
+        语句块
+    END_WHILE
+
+    FOR (次数)
+    BEGIN_FOR
+        语句块
+    END_FOR
+
+    FOR (条件)
+    BEGIN_FOR
+        语句块
+    END_FOR
+
+    FOR (初始化 ? 条件 ? 更新)
+    BEGIN_FOR
+        语句块
+    END_FOR
+
+  结构体
+    STRUCT 结构体名
+    BEGIN_STRUCT
+        VAL 字段名 类型 @
+    END_STRUCT
+
+  模块导入
+    IMPORT 路径.csfc @
+
+  异常
+    TRY
+    BEGIN_TRY
+        语句块
+    CATCH (异常类型 变量名)
+    BEGIN_CATCH
+        处理语句块
+    END_CATCH
+    END_TRY
+
+  _TRY_-_CATCH_
+    _TRY_
+    BEGIN__TRY_
+        语句块
+    _CATCH_ (错误类型 变量名)
+    BEGIN__CATCH_
+        处理语句块
+    END__CATCH_
+    END__TRY_
+
+  指针
+    类型名(PTR)
+    ADDR 变量名
+    PTR_TO(指针)
+    FREE 指针 @
+
+  数组
+    类型名(ARRAY)
+    1-based 索引
+OPERATOR
+OPERATOR 后缀 ARG(参数列表) = 函数名 @
+附录 F. 错误码与诊断信息
+  诊断格式
+    文件名:行号:列号: 级别: 信息
+
+  级别
+    error    错误，编译失败
+    warning  警告，不阻止编译
+    note     提示信息
+
+  常见错误类别
+    词法错误
+    语法错误
+    类型错误
+    作用域错误
+    常量错误
+    运算错误
+    文件操作错误
+    标准库错误
+    条件语句错误
+    循环错误
+    编译错误
+    模块导入错误
+    异常捕获错误
+    用户代码禁止错误
+    结构体错误
+    指针错误
+    内存分配错误
+
+  编译选项相关
+    --werror 下所有警告视为错误
+    --nowarning 只控制是否输出警告，不改变警告产生与处理
+
+附录 G. 术语表
+  token          词法单元
+  标识符         变量、函数、结构体等的名字
+  关键字         语言保留字
+  字面量         直接写在源码中的值
+  作用域         名字可见的范围
+  遮蔽           内层同名名字覆盖外层名字
+  junk value     未初始化变量的不确定值
+  未定义行为     语言不规定结果的行为
+  实现定义行为   由具体实现决定并需文档说明的行为
+  1-based 索引   下标从 1 开始
+  编码           字符与字节的映射方式
+  码点           Unicode 中的字符编号
+  字素           用户感知的一个字符
+  异常           运行时错误对象
+  编译错误       编译阶段检测到的错误
+
+附录 H. 示例程序集
+  Hello World
+    FUNCTION Integer MAIN(NO_ARGS)
+    BEGIN_FUNCTION
+        CALL PRINT("hello world") @
+        RETURN 0 @
+    END_FUNCTION
+
+  阶乘
+    FUNCTION Integer FACT ARG(Integer n)
+    BEGIN_FUNCTION
+        IF (n <= 1)
+        BEGIN_IF
+            RETURN 1 @
+        END_IF
+        RETURN n * (CALL FACT(n - 1)) @
+    END_FUNCTION
+
+  斐波那契
+    FUNCTION Integer FIB ARG(Integer n)
+    BEGIN_FUNCTION
+        IF (n <= 1)
+        BEGIN_IF
+            RETURN n @
+        END_IF
+        RETURN (CALL FIB(n - 1)) + (CALL FIB(n - 2)) @
+    END_FUNCTION
+
+  数组求和
+    FUNCTION Integer SUM ARG(Integer(ARRAY) arr, Integer n)
+    BEGIN_FUNCTION
+        VAL total Integer = 0 @
+        FOR (VAL i Integer = 1 ? i <= n ? i = i + 1)
+        BEGIN_FOR
+            total = total + (CALL ARRAY_GET(arr, i)) @
+        END_FOR
+        RETURN total @
+    END_FUNCTION
+
+  文件读取
+    VAL f FILE = CALL FILE.open("data.txt", "r") @
+    IF (f != NULL)
+    BEGIN_IF
+        VAL content String = CALL f.readAll() @
+        CALL PRINT(content) @
+        CALL f.close() @
+    END_IF
+
+附录 I. 与其他语言对照
+  变量声明
+    CSFC:  VAL x Integer = 0 @
+    C:     int x = 0;
+    Python: x = 0
+    Rust:  let x: i32 = 0;
+
+  函数定义
+    CSFC:  FUNCTION Integer add ARG(Integer a, Integer b)
+           BEGIN_FUNCTION
+               RETURN a + b @
+           END_FUNCTION
+    C:     int add(int a, int b) { return a + b; }
+    Python: def add(a, b): return a + b
+    Rust:  fn add(a: i32, b: i32) -> i32 { a + b }
+
+  条件
+    CSFC:  IF (x > 0) BEGIN_IF ... END_IF
+    C:     if (x > 0) { ... }
+    Python: if x > 0: ...
+    Rust:  if x > 0 { ... }
+
+  循环
+    CSFC:  FOR (VAL i Integer = 0 ? i < 10 ? i = i + 1) BEGIN_FOR ... END_FOR
+    C:     for (int i = 0; i < 10; i++) { ... }
+    Python: for i in range(10): ...
+    Rust:  for i in 0..10 { ... }
+
+  语句结束
+    CSFC 使用 '@' 结束普通语句。
+    C / Rust 使用 ';'。
+    Python 使用换行。
+
+
+
+
+
+
+
+
+注意：该项目为娱乐项目，不喜勿喷
