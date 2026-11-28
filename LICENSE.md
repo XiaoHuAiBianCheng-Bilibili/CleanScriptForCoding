@@ -1,6 +1,6 @@
 MIT License
 
-Copyright (c) 2026 小胡爱编程
+Copyright (c) 2026 XiaoHuAiBianCheng-Bilibili
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
